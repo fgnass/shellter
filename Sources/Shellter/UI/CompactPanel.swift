@@ -177,7 +177,7 @@ private struct CompactHeader: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            ProjectIcon(image: session.dirIcon, name: session.projectName, key: session.projectRoot, size: 14)
+            ProjectIcon(image: session.dirIcon, name: session.projectName, key: session.groupRoot, size: 14)
             Text("\(session.projectName) · \(session.title)")
                 .lineLimit(1)
                 .truncationMode(.middle)

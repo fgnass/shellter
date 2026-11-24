@@ -1,10 +1,40 @@
 import AppKit
 import Combine
 
-struct SessionGroup: Identifiable {
-    let id: String          // project root
-    let name: String
+/// The tabs of one working tree in a project.
+struct WorktreeSection: Identifiable {
+    let id: String          // working tree root
+    let isMain: Bool
+    /// Branch or folder of the working tree, nil outside of Git.
+    let label: WorktreeLabel?
     let sessions: [Session]
+}
+
+/// A project in the sidebar: a Git repository with the tabs of all its working trees,
+/// or a folder outside of Git.
+struct SessionGroup: Identifiable {
+    let id: String          // repository root, or the folder
+    let name: String
+    /// The main working tree first, then the linked worktrees in the order of their tabs.
+    let sections: [WorktreeSection]
+
+    var sessions: [Session] { sections.flatMap(\.sessions) }
+
+    /// More than one working tree has tabs: the worktrees get their own stations.
+    var nested: Bool { sections.count > 1 }
+
+    /// The label next to the project name: the working tree whose tabs follow the header
+    /// directly. A single main working tree needs none, as a project without worktrees.
+    var headerLabel: WorktreeLabel? {
+        guard let first = sections.first else { return nil }
+        if nested { return first.isMain ? first.label : nil }
+        return first.isMain ? nil : first.label
+    }
+
+    /// True when the tabs of `section` start with a station on the project line.
+    func hasStation(_ section: WorktreeSection) -> Bool {
+        nested && !(section.isMain && section.id == sections.first?.id)
+    }
 }
 
 /// A window of another app in a project, with the tab it belongs to.
@@ -42,15 +72,31 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
 
     var selected: Session? { sessions.first { $0.id == selectedID } }
 
-    /// Tabs grouped by project root. Group order follows the first tab of each group.
+    /// Tabs grouped by repository, and in it by working tree. Group order follows the first
+    /// tab of each group.
     var groups: [SessionGroup] {
         var order: [String] = []
         var map: [String: [Session]] = [:]
         for s in sessions {
-            if map[s.projectRoot] == nil { order.append(s.projectRoot) }
-            map[s.projectRoot, default: []].append(s)
+            if map[s.groupRoot] == nil { order.append(s.groupRoot) }
+            map[s.groupRoot, default: []].append(s)
         }
-        return order.map { SessionGroup(id: $0, name: map[$0]![0].projectName, sessions: map[$0]!) }
+        return order.map { root in
+            let tabs = map[root]!
+            var trees: [String] = []
+            var byTree: [String: [Session]] = [:]
+            for s in tabs {
+                if byTree[s.projectRoot] == nil { trees.append(s.projectRoot) }
+                byTree[s.projectRoot, default: []].append(s)
+            }
+            if let i = trees.firstIndex(of: root), i > 0 { trees.insert(trees.remove(at: i), at: 0) }
+            let checkouts = trees.compactMap { byTree[$0]![0].git }
+            let labels = checkouts.count == trees.count ? WorktreeLabel.labels(for: checkouts) : nil
+            let sections = trees.enumerated().map { i, tree in
+                WorktreeSection(id: tree, isMain: tree == root, label: labels?[i], sessions: byTree[tree]!)
+            }
+            return SessionGroup(id: root, name: tabs[0].projectName, sections: sections)
+        }
     }
 
     /// Tabs in the order the sidebar shows them.
@@ -87,7 +133,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         let sameProject = { (other: Session) in other.projectRoot == s.projectRoot }
         if let sel = selected, sameProject(sel), let i = sessions.firstIndex(where: { $0.id == sel.id }) {
             sessions.insert(s, at: i + 1)
-        } else if let i = sessions.lastIndex(where: sameProject) {
+        } else if let i = sessions.lastIndex(where: sameProject)
+                    ?? sessions.lastIndex(where: { $0.groupRoot == s.groupRoot }) {
             sessions.insert(s, at: i + 1)
         } else {
             sessions.append(s)
@@ -145,13 +192,14 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         // a working agent must not refresh the sidebar: that rebuilds an open context menu.
         Publishers.MergeMany(
             s.$projectRoot.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+            s.$git.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             s.$dirIcon.removeDuplicates(by: ===).map { _ in () }.eraseToAnyPublisher(),
             s.$agent.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             s.$activity.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             s.$ports.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             s.$serverPort.removeDuplicates().map { _ in () }.eraseToAnyPublisher()
         )
-        .dropFirst(6)
+        .dropFirst(7)
         .receive(on: DispatchQueue.main)
         .sink { [weak self] in self?.objectWillChange.send() }
         .store(in: &bag)
@@ -159,7 +207,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
 
     /// Recent projects that have no open tab now.
     var recentProjects: [RecentProject] {
-        let open = Set(sessions.map(\.projectRoot))
+        let open = Set(sessions.map(\.groupRoot))
         return recent.projects.filter { !open.contains($0.root) }
     }
 
@@ -196,26 +244,36 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         scheduleSave()
     }
 
-    /// Closes all tabs of a project. One question if processes still run in them.
+    /// Closes all tabs of a project (a repository with all its worktrees).
     func close(project root: String) {
-        let tabs = orderedSessions.filter { $0.projectRoot == root }
+        closeAll(where: { $0.groupRoot == root }, kind: "project")
+    }
+
+    /// Closes all tabs of one working tree of a project.
+    func close(worktree root: String) {
+        closeAll(where: { $0.projectRoot == root }, kind: "worktree")
+    }
+
+    /// Closes the tabs that match. One question if processes still run in them.
+    private func closeAll(where match: (Session) -> Bool, kind: String) {
+        let tabs = orderedSessions.filter(match)
+        guard let first = tabs.first else { return }
         let running = tabs.filter { runningProcess(in: $0) != nil }
         if !running.isEmpty {
             let alert = NSAlert()
-            let name = tabs.first?.projectName ?? root
+            let name = kind == "worktree" ? (first.projectRoot as NSString).lastPathComponent : first.projectName
             alert.messageText = "Close “\(name)”?"
             alert.informativeText = running.count == 1
-                ? "\(runningProcess(in: running[0])!) is still running in “\(running[0].title)”. Closing the project ends it."
-                : "Processes are still running in \(running.count) tabs. Closing the project ends them."
+                ? "\(runningProcess(in: running[0])!) is still running in “\(running[0].title)”. Closing the \(kind) ends it."
+                : "Processes are still running in \(running.count) tabs. Closing the \(kind) ends them."
             alert.addButton(withTitle: "Close")
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
-        // Select a tab of another project first, so the tabs to close are not shown one by one.
+        // Select another tab first, so the tabs to close are not shown one by one.
         let ordered = orderedSessions
-        if let sel = selected, sel.projectRoot == root, let i = ordered.firstIndex(where: { $0.id == sel.id }) {
-            let other = ordered[i...].first { $0.projectRoot != root }
-                ?? ordered[..<i].last { $0.projectRoot != root }
+        if let sel = selected, match(sel), let i = ordered.firstIndex(where: { $0.id == sel.id }) {
+            let other = ordered[i...].first { !match($0) } ?? ordered[..<i].last { !match($0) }
             if let other { selectedID = other.id }
         }
         for s in tabs { close(s, force: true) }
@@ -236,9 +294,9 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         // Closing a tab ends its shell. (Quitting Shellter only detaches.)
         if let name = s.zmxSession { Zmx.kill(name) }
         sessions.removeAll { $0.id == s.id }
-        recent.tabClosed(s.saved, root: s.projectRoot,
-                         projectOpen: sessions.contains { $0.projectRoot == s.projectRoot })
-        if let icon = s.dirIcon { recentIcons[s.projectRoot] = icon }
+        recent.tabClosed(s.saved, root: s.groupRoot,
+                         projectOpen: sessions.contains { $0.groupRoot == s.groupRoot })
+        if let icon = s.dirIcon { recentIcons[s.groupRoot] = icon }
         appWindows[s.id] = nil
         updateDockBadge()
         if selectedID == s.id {
@@ -290,7 +348,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
 
     // MARK: Organize
 
-    /// Moves a tab within its project, to the place of `target`.
+    /// Moves a tab within its working tree, to the place of `target`.
     /// Dragged down it lands after the target, dragged up before it.
     func move(tab id: UUID, to target: UUID) {
         guard let a = sessions.first(where: { $0.id == id }),
@@ -303,7 +361,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
     /// Moves all tabs of a project to the place of the project `target`.
     func move(group root: String, to target: String) {
         guard let newOrder = Reorder.move(groups.map(\.id), id: { $0 }, item: root, to: target) else { return }
-        let byRoot = Dictionary(grouping: sessions, by: \.projectRoot)
+        let byRoot = Dictionary(grouping: sessions, by: \.groupRoot)
         sessions = newOrder.flatMap { byRoot[$0] ?? [] }
         scheduleSave()
     }
@@ -414,7 +472,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
 
     private func poll() {
         // Pick up changed project icons. The resolver only looks at the disk every few seconds.
-        for s in sessions { s.loadDirectoryIcon() }
+        // Branches change with `git switch` in any tab, also outside of Shellter.
+        for s in sessions { s.loadDirectoryIcon(); s.refreshGit() }
         // With zmx the shell runs on the daemon's PTY, not on the terminal's. Find it via
         // the shell's PID. Without zmx use the terminal's TTY and foreground process.
         if Zmx.isAvailable {

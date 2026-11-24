@@ -92,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func findNext(_ sender: Any?) { store.selected?.view?.searchNext() }
     @objc func findPrevious(_ sender: Any?) { store.selected?.view?.searchPrevious() }
     @objc func closeTab(_ sender: Any?) { if let s = store.selected { store.close(s) } }
-    @objc func closeProject(_ sender: Any?) { if let s = store.selected { store.close(project: s.projectRoot) } }
+    @objc func closeProject(_ sender: Any?) { if let s = store.selected { store.close(project: s.groupRoot) } }
     @objc func reopenProject(_ sender: Any?) { if !store.reopenLastProject() { NSSound.beep() } }
     @objc func nextTab(_ sender: Any?) { store.selectRelative(1) }
     @objc func previousTab(_ sender: Any?) { store.selectRelative(-1) }

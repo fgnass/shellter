@@ -126,29 +126,7 @@ struct SidebarView: View {
                     .padding(.bottom, 3)
                     .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.05)))
                 case .lines:
-                    // The line in the project color runs below the project icon. Each tab
-                    // sits on it with a marker: the agent icon or, for a shell, a dot.
-                    VStack(alignment: .leading, spacing: 0) {
-                        header(of: group)
-                        let color = Color(nsColor: group.color(dark: colorScheme == .dark))
-                        let windows = store.windows(of: group)
-                        // The line ends at the marker of the last entry.
-                        let lastTab = windows.isEmpty ? group.sessions.last?.id : nil
-                        ForEach(group.sessions) { s in
-                            HStack(spacing: 2) {
-                                LineMarker(session: s, color: color, last: s.id == lastTab)
-                                row(for: s, icon: false)
-                            }
-                            .padding(.leading, 6)
-                        }
-                        ForEach(windows) { w in
-                            HStack(spacing: 2) {
-                                WindowMarker(link: w.link, color: color, last: w.id == windows.last?.id)
-                                windowRow(w, icon: false)
-                            }
-                            .padding(.leading, 6)
-                        }
-                    }
+                    lineGroup(group)
                 }
                 }
                 .contentShape(Rectangle())
@@ -169,6 +147,51 @@ struct SidebarView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
+    }
+
+    /// The line in the project color runs below the project icon. Each tab sits on it with a
+    /// marker: the agent icon or, for a shell, a dot. With more than one working tree, each
+    /// worktree is a station on the line, followed by its tabs. The header is the station
+    /// of the main working tree.
+    private func lineGroup(_ group: SessionGroup) -> some View {
+        let color = Color(nsColor: group.color(dark: colorScheme == .dark))
+        let windows = store.windows(of: group)
+        return VStack(alignment: .leading, spacing: 0) {
+            header(of: group, onLine: true)
+            ForEach(group.sections) { section in
+                let station = group.hasStation(section)
+                if station, let label = section.label {
+                    HStack(spacing: 2) {
+                        StationMarker(kind: label.kind, color: color)
+                        WorktreeLabelView(label: label, symbol: false)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 5)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.leading, 6)
+                    .contentShape(Rectangle())
+                    .help(label.help)
+                    .contextMenu { worktreeMenu(section) }
+                }
+                ForEach(section.sessions) { s in
+                    HStack(spacing: 2) {
+                        LineMarker(session: s, color: color)
+                        row(for: s, icon: false)
+                    }
+                    .padding(.leading, 6)
+                }
+            }
+            ForEach(windows) { w in
+                HStack(spacing: 2) {
+                    WindowMarker(link: w.link, color: color)
+                    windowRow(w, icon: false)
+                }
+                .padding(.leading, 6)
+            }
+        }
+        .overlayPreferenceValue(LineStopsKey.self) { stops in
+            ProjectLine(stops: stops, color: color)
+        }
     }
 
     /// Opens a tab for each folder that the user dropped (for example from the Finder).
@@ -246,7 +269,19 @@ struct SidebarView: View {
 
     @ViewBuilder
     private func rows(of group: SessionGroup) -> some View {
-        ForEach(group.sessions) { s in row(for: s, icon: true) }
+        ForEach(group.sections) { section in
+            if group.hasStation(section), let label = section.label {
+                WorktreeLabelView(label: label)
+                    .padding(.horizontal, 9)
+                    .padding(.top, 6)
+                    .padding(.bottom, 2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .help(label.help)
+                    .contextMenu { worktreeMenu(section) }
+            }
+            ForEach(section.sessions) { s in row(for: s, icon: true) }
+        }
         ForEach(store.windows(of: group)) { w in windowRow(w, icon: true) }
     }
 
@@ -279,13 +314,13 @@ struct SidebarView: View {
         // A project dropped on a tab moves to the place of the tab's project.
         .draggable(startDrag(SidebarDragItem(tab: s.id)))
         .dropDestination(for: SidebarDragItem.self) { items, _ in
-            drop(items, on: s.projectRoot, tab: s.id)
-        } isTargeted: { setZone("tab:\(s.id)", root: s.projectRoot, $0) }
+            drop(items, on: s.groupRoot, tab: s.id)
+        } isTargeted: { setZone("tab:\(s.id)", root: s.groupRoot, $0) }
     }
 
     /// Drag a project header onto another project to reorder the projects.
-    private func header(of group: SessionGroup) -> some View {
-        GroupHeader(group: group)
+    private func header(of group: SessionGroup, onLine: Bool = false) -> some View {
+        GroupHeader(group: group, onLine: onLine)
             .contextMenu { colorMenu(for: group) }
             .contentShape(Rectangle())
             .draggable(startDrag(SidebarDragItem(group: group.id)))
@@ -327,6 +362,22 @@ struct SidebarView: View {
         }
         Divider()
         Button("Close Project") { store.close(project: group.id) }
+    }
+
+    /// The menu of a worktree station.
+    @ViewBuilder
+    private func worktreeMenu(_ section: WorktreeSection) -> some View {
+        Button("New Tab Here") { store.newTab(cwd: section.id) }
+        openInEditor(section.id)
+        Button("Reveal in Finder") {
+            NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: section.id)
+        }
+        Button("Copy Path") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(section.id, forType: .string)
+        }
+        Divider()
+        Button("Close Worktree") { store.close(worktree: section.id) }
     }
 
     /// Opens the project folder in the editor from the settings.
@@ -412,14 +463,22 @@ extension SessionGroup {
 
 private struct GroupHeader: View {
     let group: SessionGroup
+    /// The project line starts below the icon.
+    var onLine = false
 
     var body: some View {
         HStack(spacing: 7) {
             ProjectIcon(image: group.icon, name: group.name, key: group.id, size: 20)
+                .lineStop(onLine)
             Text(group.name)
                 .font(.system(size: 12, weight: .semibold))
                 .lineLimit(1)
                 .truncationMode(.middle)
+                .layoutPriority(1)
+            if let label = group.headerLabel {
+                WorktreeLabelView(label: label, small: true)
+                    .help(label.help)
+            }
         }
         .padding(.horizontal, 6)
         .padding(.top, 8)
@@ -578,19 +637,11 @@ struct WindowIcon: View {
 private struct WindowMarker: View {
     let link: LinkedWindow
     let color: Color
-    var last = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            segment
-            WindowIcon(link: link, size: 16, tint: color).padding(.vertical, 2)
-            segment.opacity(last ? 0 : 1)
-        }
-        .frame(width: 20)
-    }
-
-    private var segment: some View {
-        Rectangle().fill(color).frame(width: 2).frame(maxHeight: .infinity)
+        WindowIcon(link: link, size: 16, tint: color)
+            .lineStop()
+            .frame(width: 20)
     }
 }
 
@@ -677,26 +728,111 @@ private struct TabIcon: View {
 private struct LineMarker: View {
     @ObservedObject var session: Session
     let color: Color
-    var last = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            segment
-            Group {
-                if let agent = session.agent {
-                    AgentIcon(agent: agent, size: 14, tint: color)
-                } else {
-                    Circle().fill(color).frame(width: 6, height: 6)
-                }
+        Group {
+            if let agent = session.agent {
+                AgentIcon(agent: agent, size: 14, tint: color)
+            } else {
+                Circle().fill(color).frame(width: 6, height: 6)
             }
-            .padding(.vertical, 3)
-            segment.opacity(last ? 0 : 1)
         }
+        .lineStop()
         .frame(width: 20)
     }
+}
 
-    private var segment: some View {
-        Rectangle().fill(color).frame(width: 2).frame(maxHeight: .infinity)
+/// A working tree on the project line: the branch symbol, or a folder when the label is
+/// the folder's name.
+private struct StationMarker: View {
+    let kind: WorktreeLabel.Kind
+    let color: Color
+
+    var body: some View {
+        Image(systemName: kind == .branch ? "arrow.triangle.branch" : "folder.fill")
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(color)
+            .lineStop()
+            .frame(width: 20)
+    }
+}
+
+/// The branch of a working tree, or its folder (and commit) when the branch does not tell
+/// it apart. The symbol shows which of the two the name is.
+struct WorktreeLabelView: View {
+    let label: WorktreeLabel
+    var small = false
+    /// False when the symbol sits on the project line instead.
+    var symbol = true
+
+    var body: some View {
+        HStack(spacing: 3) {
+            if symbol {
+                Image(systemName: label.kind == .branch ? "arrow.triangle.branch" : "folder")
+                    .font(.system(size: small ? 9 : 10, weight: .medium))
+            }
+            Text(label.text)
+                .font(.system(size: small ? 11 : 12, weight: small ? .medium : .semibold))
+                .lineLimit(1)
+                .truncationMode(.middle)
+            if let commit = label.commit {
+                Text(commit)
+                    .font(.system(size: small ? 10 : 11, design: .monospaced))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+            }
+        }
+        .foregroundStyle(.secondary)
+    }
+}
+
+/// A marker on the project line.
+struct LineStop {
+    let bounds: Anchor<CGRect>
+}
+
+struct LineStopsKey: PreferenceKey {
+    static let defaultValue: [LineStop] = []
+    static func reduce(value: inout [LineStop], nextValue: () -> [LineStop]) {
+        value.append(contentsOf: nextValue())
+    }
+}
+
+extension View {
+    /// Puts the view on the project line.
+    @ViewBuilder
+    func lineStop(_ on: Bool = true) -> some View {
+        if on {
+            anchorPreference(key: LineStopsKey.self, value: .bounds) { [LineStop(bounds: $0)] }
+        } else {
+            self
+        }
+    }
+}
+
+/// The project line: it connects the markers from top to bottom, with a gap around each,
+/// so no background has to cover it.
+private struct ProjectLine: View {
+    let stops: [LineStop]
+    let color: Color
+
+    private let gap: CGFloat = 3
+
+    var body: some View {
+        GeometryReader { proxy in
+            Path { p in
+                let rects = stops.map { proxy[$0.bounds] }
+                for i in rects.indices.dropFirst() {
+                    let a = rects[i - 1], b = rects[i]
+                    let top = a.maxY + gap, bottom = b.minY - gap
+                    guard bottom > top else { continue }
+                    p.move(to: CGPoint(x: a.midX, y: top))
+                    p.addLine(to: CGPoint(x: a.midX, y: bottom))
+                }
+            }
+            .stroke(color, lineWidth: 2)
+        }
+        .allowsHitTesting(false)
     }
 }
 

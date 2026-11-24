@@ -12,7 +12,10 @@ final class Session: ObservableObject, Identifiable {
     let id: UUID
     @Published var rawTitle: String = ""
     @Published var cwd: String
+    /// The working tree of the tab: its Git root, or its folder.
     @Published private(set) var projectRoot: String
+    /// Repository and branch of the working tree, nil outside of Git.
+    @Published private(set) var git: GitCheckout?
     @Published var activity: ActivityState = .idle
     /// When the agent or the user last did something in this tab (in memory only).
     /// When more tabs share a window, the window belongs to the tab with the latest activity.
@@ -43,6 +46,16 @@ final class Session: ObservableObject, Identifiable {
         self.cwd = cwd
         self.rawTitle = title
         self.projectRoot = IconResolver.projectRoot(for: cwd)
+        self.git = GitCheckout.read(projectRoot)
+    }
+
+    /// The project in the sidebar: the repository, so that all its worktrees are one project.
+    var groupRoot: String { git?.repository ?? projectRoot }
+
+    /// Reads the Git state again, e.g. after `git switch`.
+    func refreshGit() {
+        let g = GitCheckout.read(projectRoot)
+        if g != git { git = g }
     }
 
     /// Text typed into the shell once it starts (used by `-ShellterRun`).
@@ -93,10 +106,11 @@ final class Session: ObservableObject, Identifiable {
         return s.hasPrefix("/") || s.hasPrefix("~/") || s.hasPrefix("…") || s.hasPrefix("...")
     }
 
+    /// The name of the project (the repository) in the sidebar.
     var projectName: String {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        if projectRoot == home { return "~" }
-        return (projectRoot as NSString).lastPathComponent
+        if groupRoot == home { return "~" }
+        return GitCheckout.displayName(of: groupRoot)
     }
 
     var icon: NSImage? { serverIcon ?? dirIcon }
@@ -109,6 +123,7 @@ final class Session: ObservableObject, Identifiable {
         let root = IconResolver.projectRoot(for: path)
         if root != projectRoot {
             projectRoot = root
+            refreshGit()
             dirIcon = nil
             loadDirectoryIcon()
         }
