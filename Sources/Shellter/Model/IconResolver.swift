@@ -9,6 +9,8 @@ final class IconResolver {
         var image: NSImage?
         var source: URL?
         var modified: Date?
+        /// The Finder's custom icon settings of the folder, when the icon comes from there.
+        var finder: Data?
         var checked: Date
     }
     private var dirCache: [String: DirEntry] = [:]
@@ -67,7 +69,14 @@ final class IconResolver {
                     DispatchQueue.main.async { completion(e.image) }
                     return
                 }
-                if let src = e.source, Self.modified(src) == e.modified {
+                let finder = Self.finderIconSettings(root)
+                if finder != e.finder {
+                    // Set, changed or removed in the Finder: search again below.
+                } else if finder != nil {
+                    self.dirCache[root]?.checked = now
+                    DispatchQueue.main.async { completion(e.image) }
+                    return
+                } else if let src = e.source, Self.modified(src) == e.modified {
                     self.dirCache[root]?.checked = now
                     DispatchQueue.main.async { completion(e.image) }
                     return
@@ -76,6 +85,12 @@ final class IconResolver {
                     DispatchQueue.main.async { completion(nil) }
                     return
                 }
+            }
+            if let finder = Self.finderIconSettings(root) {
+                let image = NSWorkspace.shared.icon(forFile: root)
+                self.dirCache[root] = DirEntry(image: image, finder: finder, checked: now)
+                DispatchQueue.main.async { completion(image) }
+                return
             }
             let found = Self.findDirectoryIcon(root)
             self.dirCache[root] = DirEntry(image: found?.image, source: found?.url,
@@ -86,6 +101,28 @@ final class IconResolver {
 
     func invalidateDirectoryIcon(_ root: String) {
         queue.async { self.dirCache[root] = nil }
+    }
+
+    /// The settings of a custom folder icon from the Finder, nil when the folder has none:
+    /// the symbol or emoji (macOS 26 and later), or a custom icon image (the "Icon\r" file).
+    /// The user chose this icon for the folder, so it comes before all icons in the folder.
+    static func finderIconSettings(_ path: String) -> Data? {
+        if let data = xattr(path, "com.apple.icon.folder#S"), !data.isEmpty { return data }
+        // FinderInfo flags (bytes 8-9, big endian): 0x0400 is kHasCustomIcon.
+        if let info = xattr(path, "com.apple.FinderInfo"), info.count >= 10, info[8] & 0x04 != 0 {
+            let icon = (path as NSString).appendingPathComponent("Icon\r")
+            let date = (try? FileManager.default.attributesOfItem(atPath: icon))?[.modificationDate] as? Date
+            return info + Data(String(date?.timeIntervalSince1970 ?? 0).utf8)
+        }
+        return nil
+    }
+
+    private static func xattr(_ path: String, _ name: String) -> Data? {
+        let size = getxattr(path, name, nil, 0, 0, 0)
+        guard size > 0 else { return nil }
+        var data = Data(count: size)
+        let read = data.withUnsafeMutableBytes { getxattr(path, name, $0.baseAddress, size, 0, 0) }
+        return read == size ? data : nil
     }
 
     /// The modification date of a file, or the newest one inside a folder (`.icon` documents).
@@ -112,8 +149,10 @@ final class IconResolver {
         }
         // Shallow search for favicons, app icons and Xcode asset catalogs.
         var best: (url: URL, score: Int)?
+        // Images in a folder for brand assets ("logos", "brand", ...): used when nothing better is found.
+        var brand: [URL] = []
         var visited = 0
-        func walk(_ dir: URL, depth: Int) {
+        func walk(_ dir: URL, depth: Int, inBrand: Bool = false) {
             guard depth <= 4, visited < 4000,
                   let items = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isDirectoryKey],
                                                           options: [.skipsHiddenFiles]) else { return }
@@ -130,10 +169,17 @@ final class IconResolver {
                         consider(item, score: 92)   // Icon Composer document
                         continue
                     }
-                    if !skipDirs.contains(name) && !name.hasSuffix(".app") { walk(item, depth: depth + 1) }
+                    // A nested repository is a project of its own, with its own icon.
+                    if !skipDirs.contains(name) && !name.hasSuffix(".app")
+                        && !fm.fileExists(atPath: item.appendingPathComponent(".git").path) {
+                        walk(item, depth: depth + 1, inBrand: inBrand || brandDirs.contains(name.lowercased()))
+                    }
                     continue
                 }
                 let lower = name.lowercased()
+                if inBrand && brand.count < 60 && imageExtensions.contains(item.pathExtension.lowercased()) {
+                    brand.append(item)
+                }
                 if lower.hasPrefix("favicon.") { consider(item, score: 100 - depth) }
                 else if lower.hasPrefix("apple-touch-icon") && lower.hasSuffix(".png") { consider(item, score: 95 - depth) }
                 else if lower.hasSuffix(".icns") { consider(item, score: 80 - depth) }
@@ -145,7 +191,32 @@ final class IconResolver {
         }
         walk(base, depth: 0)
         if let best, let img = loadImage(best.url) { return (img, best.url) }
-        return nil
+        return bestBrandImage(brand)
+    }
+
+    private static let brandDirs: Set<String> = [
+        "logo", "logos", "brand", "branding", "brand-assets", "icon", "icons", "identity",
+    ]
+    private static let imageExtensions: Set<String> = ["svg", "png", "icns", "ico", "pdf"]
+
+    /// The image of a brand folder that works best as a small square icon: square before wide,
+    /// for a light background before a dark one ("negative", "white"), vector before bitmap,
+    /// the basic variant (the shortest name) before the others.
+    static func bestBrandImage(_ urls: [URL]) -> (image: NSImage, url: URL)? {
+        let dark = ["negative", "white", "inverse", "inverted", "light on dark", "on-dark", "on dark"]
+        let ranked: [(image: NSImage, url: URL, key: [Int])] = urls.compactMap { url in
+            guard let img = loadImage(url) else { return nil }
+            let ratio = img.size.width / max(img.size.height, 1)
+            let name = url.deletingPathExtension().lastPathComponent.lowercased()
+            return (img, url, [
+                ratio > 0.8 && ratio < 1.25 ? 0 : 1,
+                dark.contains { name.contains($0) } ? 1 : 0,
+                url.pathExtension.lowercased() == "svg" ? 0 : 1,
+                name.count,
+            ])
+        }
+        guard let best = ranked.min(by: { $0.key.lexicographicallyPrecedes($1.key) }) else { return nil }
+        return (best.image, best.url)
     }
 
     private static func largestPNG(in dir: URL) -> URL? {
