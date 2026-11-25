@@ -75,7 +75,7 @@ struct SidebarView: View {
                     }
                 }
                 Divider()
-                Button("Clear Menu") { store.clearRecentProjects() }
+                Button("Clear Menu", systemImage: "trash") { store.clearRecentProjects() }
             }
         } label: {
             Image(systemName: "clock.arrow.circlepath")
@@ -291,11 +291,11 @@ struct SidebarView: View {
         }
         .onTapGesture { LinkedWindows.show(w.link) }
         .contextMenu {
-            Button("Show \(w.link.label)") { LinkedWindows.show(w.link) }
+            Button("Show \(w.link.label)", systemImage: "macwindow") { LinkedWindows.show(w.link) }
             if let doc = w.link.document {
-                Button("Reveal in Finder") { NSWorkspace.shared.selectFile(doc, inFileViewerRootedAtPath: "") }
+                Button("Reveal in Finder", systemImage: "folder") { NSWorkspace.shared.selectFile(doc, inFileViewerRootedAtPath: "") }
             }
-            Button("Go to Tab") { store.select(w.session) }
+            Button("Go to Tab", systemImage: "terminal") { store.select(w.session) }
         }
     }
 
@@ -329,7 +329,7 @@ struct SidebarView: View {
     @ViewBuilder
     private func colorMenu(for group: SessionGroup) -> some View {
         let current = projectColors.hex(for: group.id)
-        Menu("Project Color") {
+        Menu("Project Color", systemImage: "paintpalette") {
             Toggle("Automatic", isOn: Binding(
                 get: { current == nil },
                 set: { if $0 { projectColors.set(nil, for: group.id) } }
@@ -344,47 +344,49 @@ struct SidebarView: View {
                 }
             }
             Divider()
-            Button("Custom…") { projectColors.showColorPanel(for: group.id) }
+            Button("Custom…", systemImage: "eyedropper") { projectColors.showColorPanel(for: group.id) }
         }
-        Button("New Tab Here") { store.newTab(cwd: group.id) }
+        Button("New Tab Here", systemImage: "plus.square") { store.newTab(cwd: group.id) }
         // A fresh session of each agent that already runs in the project, in its root.
         let agents = Agent.allCases.filter { a in group.sessions.contains { $0.agent == a } }
         if let last = group.sessions.last {
             ForEach(agents, id: \.self) { agent in
-                Button("New \(agent.name) Session") {
-                    store.newAgentSession(next: last, agent: agent, cwd: group.id)
+                Button { store.newAgentSession(next: last, agent: agent, cwd: group.id) } label: {
+                    MenuLabel("New \(agent.name) Session", image: agent.icon, template: true)
                 }
             }
         }
         openInEditor(group.id)
-        Button("Reveal in Finder") {
+        Button("Reveal in Finder", systemImage: "folder") {
             NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: group.id)
         }
         Divider()
-        Button("Close Project") { store.close(project: group.id) }
+        Button("Close Project", systemImage: "xmark.square") { store.close(project: group.id) }
     }
 
     /// The menu of a worktree station.
     @ViewBuilder
     private func worktreeMenu(_ section: WorktreeSection) -> some View {
-        Button("New Tab Here") { store.newTab(cwd: section.id) }
+        Button("New Tab Here", systemImage: "plus.square") { store.newTab(cwd: section.id) }
         openInEditor(section.id)
-        Button("Reveal in Finder") {
+        Button("Reveal in Finder", systemImage: "folder") {
             NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: section.id)
         }
-        Button("Copy Path") {
+        Button("Copy Path", systemImage: "doc.on.doc") {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(section.id, forType: .string)
         }
         Divider()
-        Button("Close Worktree") { store.close(worktree: section.id) }
+        Button("Close Worktree", systemImage: "xmark.square") { store.close(worktree: section.id) }
     }
 
     /// Opens the project folder in the editor from the settings.
     @ViewBuilder
     private func openInEditor(_ folder: String) -> some View {
         if let editor = editors.editor {
-            Button("Open in \(editor.name)") { editors.open(folder) }
+            Button("Open in \(editor.name)", systemImage: "chevron.left.forwardslash.chevron.right") {
+                editors.open(folder)
+            }
         }
     }
 
@@ -404,29 +406,65 @@ struct SidebarView: View {
 
     @ViewBuilder
     private func menu(for s: Session) -> some View {
-        Button("New Tab Here") { store.newTab(cwd: s.cwd) }
-        Button("Rename Tab…") { rename(s) }
+        Button("New Tab Here", systemImage: "plus.square") { store.newTab(cwd: s.cwd) }
+        Button("Rename Tab…", systemImage: "pencil") { rename(s) }
         if let agent = s.agent {
-            Button("New \(agent.name) Session") { store.newAgentSession(next: s) }
+            Button { store.newAgentSession(next: s) } label: {
+                MenuLabel("New \(agent.name) Session", image: agent.icon, template: true)
+            }
         }
         if let agent = s.agent, AgentSession.forkCommand(agent, session: s.agentSession) != nil {
-            Button("Branch \(agent.name) Session") { store.branch(s) }
+            Button("Branch \(agent.name) Session", systemImage: "arrow.triangle.branch") { store.branch(s) }
         }
         if let port = s.serverPort ?? s.ports.first {
-            Button("Open localhost:\(port)") {
+            Button("Open localhost:\(port)", systemImage: "globe") {
                 NSWorkspace.shared.open(URL(string: "http://localhost:\(port)/")!)
             }
         }
         openInEditor(s.projectRoot)
-        Button("Reveal in Finder") {
+        Button("Reveal in Finder", systemImage: "folder") {
             NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: s.cwd)
         }
-        Button("Copy Path") {
+        Button("Copy Path", systemImage: "doc.on.doc") {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(s.cwd, forType: .string)
         }
         Divider()
-        Button("Close Tab") { store.close(s) }
+        Button("Close Tab", systemImage: "xmark") { store.close(s) }
+    }
+}
+
+/// A menu item with an image (an agent logo) in the size of a menu symbol.
+private struct MenuLabel: View {
+    let title: String
+    let image: NSImage?
+    /// Draw the image in the menu's text color (for agent logos).
+    var template = false
+
+    init(_ title: String, image: NSImage?, template: Bool = false) {
+        self.title = title
+        self.image = image
+        self.template = template
+    }
+
+    var body: some View {
+        if let image {
+            Label { Text(title) } icon: { Image(nsImage: Self.sized(image, template: template)) }
+        } else {
+            Text(title)
+        }
+    }
+
+    /// Menus draw an NSImage in its own size: scale it to 16 pt. A template image takes
+    /// the menu's text color.
+    private static func sized(_ image: NSImage, template: Bool) -> NSImage {
+        let size = NSSize(width: 16, height: 16)
+        let copy = NSImage(size: size, flipped: false) { rect in
+            image.draw(in: rect)
+            return true
+        }
+        copy.isTemplate = template || image.isTemplate
+        return copy
     }
 }
 
