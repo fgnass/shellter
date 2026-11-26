@@ -21,6 +21,8 @@ enum TerminalEvent {
     case childExited
     case newTab
     case closeTab
+    /// A link was clicked: a URL, or a path that can be relative to the tab's directory.
+    case openURL(String)
     case gotoTab(Int)       // >= 1: one-based index; -1 previous; -2 next; -3 last
     case quit
 }
@@ -272,11 +274,8 @@ final class GhosttyApp {
         case GHOSTTY_ACTION_OPEN_URL:
             let u = action.action.open_url
             let data = Data(bytes: u.url, count: Int(u.len))
-            if let str = String(data: data, encoding: .utf8) {
-                let url = URL(string: str) ?? URL(fileURLWithPath: str)
-                DispatchQueue.main.async { NSWorkspace.shared.open(url) }
-            }
-            return true
+            guard let str = String(data: data, encoding: .utf8) else { return true }
+            event = .openURL(str)
         case GHOSTTY_ACTION_RENDER, GHOSTTY_ACTION_COLOR_CHANGE, GHOSTTY_ACTION_CONFIG_CHANGE,
              GHOSTTY_ACTION_SCROLLBAR, GHOSTTY_ACTION_RENDERER_HEALTH, GHOSTTY_ACTION_MOUSE_OVER_LINK,
              GHOSTTY_ACTION_SELECTION_CHANGED, GHOSTTY_ACTION_INITIAL_SIZE, GHOSTTY_ACTION_SIZE_LIMIT:

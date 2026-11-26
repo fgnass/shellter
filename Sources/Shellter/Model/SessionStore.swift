@@ -434,6 +434,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             if s.zmxSession != nil { close(s, force: true) }
         case .commandFinished:
             break
+        case .openURL(let link):
+            if let url = LinkTarget.url(for: link, cwd: s.cwd) { NSWorkspace.shared.open(url) }
         case .newTab:
             newTab(cwd: s.cwd)
         case .closeTab:
