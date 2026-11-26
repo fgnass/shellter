@@ -59,4 +59,25 @@ final class IconResolverTests: XCTestCase {
     func testNoFinderIconOnAPlainFolder() {
         XCTAssertNil(IconResolver.finderIconSettings(dir.path))
     }
+
+    private func image(_ body: String) -> NSImage {
+        let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\">\(body)</svg>"
+        return NSImage(data: Data(svg.utf8))!
+    }
+
+    func testToneOfAThinDarkMark() {
+        XCTAssertEqual(IconResolver.tone(of: image(##"<rect x="40" y="10" width="20" height="80" fill="#102040"/>"##)), .dark)
+    }
+
+    func testToneOfAThinWhiteMark() {
+        XCTAssertEqual(IconResolver.tone(of: image(##"<rect x="40" y="10" width="20" height="80" fill="#fff"/>"##)), .light)
+    }
+
+    func testAFilledShapeBringsItsOwnBackground() {
+        XCTAssertNil(IconResolver.tone(of: image(##"<rect x="5" y="5" width="90" height="90" rx="20" fill="#000"/>"##)))
+    }
+
+    func testAColorfulMarkHasNoTone() {
+        XCTAssertNil(IconResolver.tone(of: image(##"<rect x="40" y="10" width="20" height="80" fill="#f80"/>"##)))
+    }
 }

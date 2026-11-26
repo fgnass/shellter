@@ -716,10 +716,7 @@ struct ProjectIcon: View {
     var body: some View {
         Group {
             if let image {
-                Image(nsImage: image)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fit)
+                ContrastIcon(image: image, size: size)
             } else {
                 RoundedRectangle(cornerRadius: size * 0.25)
                     .fill(Color(nsColor: colors.color(for: key) ?? IconResolver.color(for: key)))
@@ -734,6 +731,29 @@ struct ProjectIcon: View {
     }
 }
 
+/// An icon image. A dark icon on a transparent background gets a light plate in dark mode,
+/// a light one a dark plate in light mode; else it would hardly show on the sidebar.
+struct ContrastIcon: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let image: NSImage
+    let size: CGFloat
+
+    var body: some View {
+        let tone = IconResolver.tone(of: image)
+        let plate = (tone == .dark && colorScheme == .dark) ? Color.white.opacity(0.85)
+            : (tone == .light && colorScheme == .light) ? Color.black.opacity(0.75) : nil
+        Image(nsImage: image)
+            .resizable()
+            .interpolation(.high)
+            .aspectRatio(contentMode: .fit)
+            .padding(plate == nil ? 0 : size * 0.12)
+            .frame(width: size, height: size)
+            .background {
+                if let plate { RoundedRectangle(cornerRadius: size * 0.25).fill(plate) }
+            }
+    }
+}
+
 /// What runs in a tab: the agent's logo, else the favicon of a dev server, else a prompt symbol.
 private struct TabIcon: View {
     @ObservedObject var session: Session
@@ -744,11 +764,7 @@ private struct TabIcon: View {
             if let agent = session.agent {
                 AgentIcon(agent: agent, size: size)
             } else if let favicon = session.serverIcon {
-                Image(nsImage: favicon)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: size, height: size)
+                ContrastIcon(image: favicon, size: size)
             } else {
                 Image(systemName: "terminal")
                     .font(.system(size: size * 0.8))

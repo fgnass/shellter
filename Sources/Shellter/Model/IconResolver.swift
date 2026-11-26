@@ -319,6 +319,55 @@ final class IconResolver {
         return nil
     }
 
+    // MARK: Contrast
+
+    /// The tone of an icon with a transparent background, nil when the icon fills its square
+    /// or has no clear tone. A dark logo on a transparent background is hard to see on a dark
+    /// sidebar, a white one on a light sidebar.
+    enum Tone { case dark, light }
+
+    private static let toneCache = NSCache<NSImage, NSNumber>()
+
+    static func tone(of image: NSImage) -> Tone? {
+        if let n = toneCache.object(forKey: image) { return Tone(n.intValue) }
+        let t = measureTone(image)
+        toneCache.setObject(NSNumber(value: t == .dark ? 1 : t == .light ? 2 : 0), forKey: image)
+        return t
+    }
+
+    private static func measureTone(_ image: NSImage) -> Tone? {
+        let n = 32
+        guard let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+        // Drawn like the sidebar draws it: fit into the square, keep the aspect ratio.
+        let size = image.size
+        let scale = CGFloat(n) / max(size.width, size.height, 1)
+        let w = size.width * scale, h = size.height * scale
+        image.draw(in: NSRect(x: (CGFloat(n) - w) / 2, y: (CGFloat(n) - h) / 2, width: w, height: h))
+        NSGraphicsContext.restoreGraphicsState()
+        guard let data = ctx.data else { return nil }
+        let px = data.bindMemory(to: UInt8.self, capacity: n * n * 4)
+
+        var opaque = 0, dark = 0, light = 0
+        for i in 0..<(n * n) {
+            let a = Double(px[i * 4 + 3]) / 255
+            guard a > 0.5 else { continue }
+            opaque += 1
+            // Premultiplied: divide by alpha for the color of the pixel.
+            let l = (0.2126 * Double(px[i * 4]) + 0.7152 * Double(px[i * 4 + 1])
+                     + 0.0722 * Double(px[i * 4 + 2])) / 255 / a
+            if l < 0.25 { dark += 1 } else if l > 0.85 { light += 1 }
+        }
+        // A shape that fills most of its square (an app icon, a badge) brings its own background.
+        guard opaque > 0, Double(opaque) / Double(n * n) < 0.6 else { return nil }
+        if Double(dark) / Double(opaque) >= 0.6 { return .dark }
+        if Double(light) / Double(opaque) >= 0.85 { return .light }
+        return nil
+    }
+
     // MARK: Fallback
 
     static func color(for key: String) -> NSColor {
@@ -331,6 +380,16 @@ final class IconResolver {
 /// Draws an Icon Composer document (`.icon` folder): the fill from `icon.json`, then the
 /// layer images of each group, bottom to top, in the rounded macOS icon shape. Glass
 /// effects are left out; at sidebar size they do not show.
+private extension IconResolver.Tone {
+    init?(_ n: Int) {
+        switch n {
+        case 1: self = .dark
+        case 2: self = .light
+        default: return nil
+        }
+    }
+}
+
 enum IconComposerRenderer {
     static func render(_ url: URL, size: CGFloat = 128) -> NSImage? {
         guard let data = try? Data(contentsOf: url.appendingPathComponent("icon.json")),
