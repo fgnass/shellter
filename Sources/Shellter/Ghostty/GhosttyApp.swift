@@ -274,13 +274,19 @@ final class GhosttyApp {
             return true
         case GHOSTTY_ACTION_MOUSE_VISIBILITY:
             return true
+        case GHOSTTY_ACTION_MOUSE_OVER_LINK:
+            let u = action.action.mouse_over_link
+            let link = u.len > 0 && u.url != nil
+                ? String(decoding: UnsafeRawBufferPointer(start: u.url, count: Int(u.len)), as: UTF8.self) : nil
+            DispatchQueue.main.async { view.hoveredLink = link }
+            return true
         case GHOSTTY_ACTION_OPEN_URL:
             let u = action.action.open_url
             let data = Data(bytes: u.url, count: Int(u.len))
             guard let str = String(data: data, encoding: .utf8) else { return true }
             event = .openURL(str)
         case GHOSTTY_ACTION_RENDER, GHOSTTY_ACTION_COLOR_CHANGE, GHOSTTY_ACTION_CONFIG_CHANGE,
-             GHOSTTY_ACTION_SCROLLBAR, GHOSTTY_ACTION_RENDERER_HEALTH, GHOSTTY_ACTION_MOUSE_OVER_LINK,
+             GHOSTTY_ACTION_SCROLLBAR, GHOSTTY_ACTION_RENDERER_HEALTH,
              GHOSTTY_ACTION_SELECTION_CHANGED, GHOSTTY_ACTION_INITIAL_SIZE, GHOSTTY_ACTION_SIZE_LIMIT:
             return true
         default:

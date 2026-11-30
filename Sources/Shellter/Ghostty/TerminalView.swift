@@ -5,6 +5,7 @@
 import AppKit
 import Carbon
 import GhosttyKit
+import Quartz
 
 /// An AppKit view that hosts one libghostty surface.
 final class TerminalView: NSView {
@@ -696,6 +697,9 @@ final class TerminalView: NSView {
     /// The context menu, when the program in the terminal does not take the right click.
     override func menu(for event: NSEvent) -> NSMenu? {
         let menu = NSMenu()
+        if let link = hoveredLink, let url = eventHandler?.terminal(self, urlForLink: link) {
+            addLinkItems(for: url, to: menu)
+        }
         let hasSelection = surface.map { ghostty_surface_has_selection($0) } ?? false
         if hasSelection {
             menu.addItem(withTitle: "Copy", action: #selector(copy(_:)), keyEquivalent: "")
@@ -709,6 +713,78 @@ final class TerminalView: NSView {
         for item in menu.items { item.target = self }
         return menu
     }
+    /// The link under the mouse, as Ghostty reports it while the mouse moves.
+    var hoveredLink: String?
+
+    private func addLinkItems(for url: URL, to menu: NSMenu) {
+        func add(_ title: String, _ symbol: String, _ action: @escaping () -> Void) {
+            let item = NSMenuItem(title: title, action: #selector(runMenuAction(_:)), keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            item.representedObject = action
+            item.target = self
+            menu.addItem(item)
+        }
+        let copy = { (text: String) in
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+        }
+        if url.isFileURL {
+            if Self.canQuickLook(url) {
+                add("Quick Look", "eye") { [weak self] in self?.quickLook(url) }
+            }
+            add("Open", "arrow.up.forward.app") { NSWorkspace.shared.open(url) }
+            add("Reveal in Finder", "folder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            add("Copy Path", "doc.on.doc") { copy(url.path) }
+        } else {
+            add("Open Link", "safari") { NSWorkspace.shared.open(url) }
+            add("Copy Link", "link") { copy(url.absoluteString) }
+        }
+        menu.addItem(.separator())
+    }
+
+    // MARK: Quick Look
+
+    /// The file that the Quick Look panel shows for this terminal.
+    private var previewURL: URL?
+
+    /// True for a file that exists and is not a folder (or a package such as an app).
+    static func canQuickLook(_ url: URL) -> Bool {
+        guard url.isFileURL else { return false }
+        var isDir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else { return false }
+        return !isDir.boolValue
+    }
+
+    /// Shows `url` in the Quick Look panel. Space or Escape closes it, as in the Finder.
+    func quickLook(_ url: URL) {
+        previewURL = url
+        guard let panel = QLPreviewPanel.shared() else { return }
+        if panel.isVisible, panel.dataSource === self {
+            panel.reloadData()
+        } else {
+            // The panel asks the responder chain for its controller: that must be this view.
+            window?.makeFirstResponder(self)
+            panel.updateController()
+            panel.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { previewURL != nil }
+
+    override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        panel.dataSource = self
+        panel.reloadData()
+    }
+
+    override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        panel.dataSource = nil
+        previewURL = nil
+    }
+
+    @objc private func runMenuAction(_ sender: NSMenuItem) {
+        (sender.representedObject as? () -> Void)?()
+    }
+
     @objc func paste(_ sender: Any?) { performBinding("paste_from_clipboard") }
     @objc override func selectAll(_ sender: Any?) { performBinding("select_all") }
 
@@ -810,5 +886,13 @@ extension TerminalView: NSTextInputClient {
         } else if clearIfNeeded {
             ghostty_surface_preedit(surface, nil, 0)
         }
+    }
+}
+
+extension TerminalView: QLPreviewPanelDataSource {
+    func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previewURL == nil ? 0 : 1 }
+
+    func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> QLPreviewItem! {
+        previewURL as NSURL?
     }
 }

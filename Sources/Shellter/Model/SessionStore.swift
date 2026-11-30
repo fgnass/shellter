@@ -443,7 +443,10 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             // Ghostty sends this while it holds the lock of the terminal: reading the screen
             // now (for a path broken onto the next line) would wait for that lock forever.
             DispatchQueue.main.async { [weak self] in
-                if let url = self?.terminal(view, urlForLink: link) { NSWorkspace.shared.open(url) }
+                guard let url = self?.terminal(view, urlForLink: link) else { return }
+                // A file shows in Quick Look, as with the space bar in the Finder. Web links
+                // and folders open in their app.
+                if TerminalView.canQuickLook(url) { view.quickLook(url) } else { NSWorkspace.shared.open(url) }
             }
         case .newTab:
             newTab(cwd: s.cwd)
