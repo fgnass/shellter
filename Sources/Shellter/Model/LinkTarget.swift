@@ -26,4 +26,90 @@ enum LinkTarget {
         }
         return URL(fileURLWithPath: path)
     }
+
+    /// The file or URL that a click on `link` means. A program can break a long path onto
+    /// several lines itself, with a line break and an indent (Claude Code does this). The
+    /// terminal then sees only the part on one line, and that part can even be an existing
+    /// folder higher up. So the parts on the lines before and after are joined to it, and
+    /// the longest form that exists wins. Without one, the link is used as it is.
+    ///
+    /// The terminal's link can be longer than the path: it allows spaces, so "~/a && X=/b"
+    /// is one link. `word` is the word under the mouse; a path found from it comes first.
+    static func resolve(_ link: String, word: String? = nil, cwd: String, lines: [String],
+                        home: String = FileManager.default.homeDirectoryForCurrentUser.path,
+                        exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> URL? {
+        guard let plain = url(for: link, cwd: cwd, home: home, exists: exists) else { return nil }
+        guard plain.isFileURL else { return plain }
+        func existing(_ text: String) -> URL? {
+            wrappedForms(of: text, in: lines).flatMap(trimmedForms)
+                .compactMap { url(for: $0, cwd: cwd, home: home, exists: exists) }
+                .filter { $0.isFileURL && exists($0.path) }
+                .max { $0.path.count < $1.path.count }
+        }
+        if let word, !word.isEmpty, link.contains(word) || word.contains(link), let found = existing(word) {
+            return found
+        }
+        return existing(link) ?? plain
+    }
+
+    /// `link` with the parts of a path on the lines before and after it, all combinations.
+    static func wrappedForms(of link: String, in lines: [String]) -> [String] {
+        var forms: [String] = [link]
+        for (i, line) in lines.enumerated() where line.contains(link) {
+            // Before: the link starts its line, the previous line ends with the start of the path.
+            var heads = [""]
+            if trimmedLeft(line).hasPrefix(link) {
+                var head = ""
+                for prev in lines[..<i].reversed().prefix(5) {
+                    let text = trimmedRight(prev)
+                    let word = String(text.split(whereSeparator: \.isWhitespace).last ?? "")
+                    guard let start = word.firstIndex(where: { $0 == "/" || $0 == "~" }) else { break }
+                    head = word[start...] + head
+                    heads.append(head)
+                    // More text before the path: the path starts on this line.
+                    if trimmedLeft(text) != word { break }
+                }
+            }
+            // After: the link ends its line, the next line starts with the rest of the path.
+            var tails = [""]
+            if trimmedRight(line).hasSuffix(link) {
+                var tail = ""
+                for next in lines.dropFirst(i + 1).prefix(5) {
+                    let rest = trimmedLeft(next)
+                    let word = rest.prefix { !$0.isWhitespace }
+                    guard !word.isEmpty else { break }
+                    tail += word
+                    tails.append(tail)
+                    // More text after the word: the path ends on this line.
+                    if trimmedRight(rest).count > word.count { break }
+                }
+            }
+            for h in heads { for t in tails where !(h.isEmpty && t.isEmpty) { forms.append(h + link + t) } }
+        }
+        return forms
+    }
+
+    /// A path in running text can have a variable name in front ("DIR=/tmp/x") and
+    /// punctuation around it ("(/tmp/x)," or "'/tmp/x'").
+    static func trimmedForms(_ s: String) -> [String] {
+        var forms = [s]
+        var t = Substring(s)
+        if let eq = t.firstIndex(of: "="), let path = t.firstIndex(where: { $0 == "/" || $0 == "~" }), eq < path {
+            t = t[t.index(after: eq)...]
+        }
+        while let c = t.first, "([{'\"`<".contains(c) { t = t.dropFirst() }
+        while let c = t.last, ")]}'\"`>,.;:!?…".contains(c) { t = t.dropLast() }
+        if !t.isEmpty, String(t) != s { forms.append(String(t)) }
+        return forms
+    }
+
+    private static func trimmedLeft(_ s: String) -> String {
+        String(s.drop { $0.isWhitespace })
+    }
+
+    private static func trimmedRight(_ s: String) -> String {
+        var s = Substring(s)
+        while let c = s.last, c.isWhitespace { s = s.dropLast() }
+        return String(s)
+    }
 }

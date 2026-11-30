@@ -30,4 +30,49 @@ final class LinkTargetTests: XCTestCase {
                        "/work/app/src/main.swift")
         XCTAssertEqual(url("src/main.swift:12:5")?.path, "/work/app/src/main.swift:12:5")
     }
+
+    private func resolve(_ link: String, _ lines: [String], existing: Set<String>) -> String? {
+        LinkTarget.resolve(link, cwd: "/work/app", lines: lines, home: "/Users/me",
+                           exists: { existing.contains($0) })?.path
+    }
+
+    func testPathBrokenOntoTheNextLine() {
+        let lines = ["- /tmp/out/report_final_v", "  ersion.pdf", "- /tmp/out/summary.txt"]
+        let files: Set = ["/tmp/out/report_final_version.pdf", "/tmp/out/summary.txt"]
+        XCTAssertEqual(resolve("/tmp/out/report_final_v", lines, existing: files), "/tmp/out/report_final_version.pdf")
+        XCTAssertEqual(resolve("ersion.pdf", lines, existing: files), "/tmp/out/report_final_version.pdf")
+        XCTAssertEqual(resolve("/tmp/out/summary.txt", lines, existing: files), "/tmp/out/summary.txt")
+    }
+
+    func testTheFirstPartIsAnExistingFolder() {
+        // Each line alone is a path: the first one exists, but the whole path is longer.
+        let lines = ["run(cd /src && OUT=/var/cache/build-tool-and-more", "    /f3a1c9e2/output &…)"]
+        let files: Set = ["/var/cache/build-tool-and-more", "/var/cache/build-tool-and-more/f3a1c9e2/output"]
+        let full = "/var/cache/build-tool-and-more/f3a1c9e2/output"
+        XCTAssertEqual(resolve("/var/cache/build-tool-and-more", lines, existing: files), full)
+        XCTAssertEqual(resolve("OUT=/var/cache/build-tool-and-more", lines, existing: files), full)
+        XCTAssertEqual(resolve("/f3a1c9e2/output", lines, existing: files), full)
+    }
+
+    func testPathInPunctuation() {
+        XCTAssertEqual(resolve("(/tmp/notes.md),", ["see (/tmp/notes.md), then"], existing: ["/tmp/notes.md"]),
+                       "/tmp/notes.md")
+    }
+
+    func testUnknownPathStaysAsItIs() {
+        XCTAssertEqual(resolve("/tmp/missing", ["/tmp/missing", "  more"], existing: []), "/tmp/missing")
+    }
+
+    func testTheWordUnderTheMouseComesFirst() {
+        // The terminal sees one link with spaces; the click was on one of the two paths.
+        let lines = ["run(cd ~/code/tool && OUT=/var/cache/build-tool-and-more", "    /f3a1c9e2/output &…)"]
+        let link = "~/code/tool && OUT=/var/cache/build-tool-and-more"
+        let files: Set = ["/Users/me/code/tool", "/var/cache/build-tool-and-more/f3a1c9e2/output"]
+        func click(_ word: String) -> String? {
+            LinkTarget.resolve(link, word: word, cwd: "/work/app", lines: lines, home: "/Users/me",
+                               exists: { files.contains($0) })?.path
+        }
+        XCTAssertEqual(click("~/code/tool"), "/Users/me/code/tool")
+        XCTAssertEqual(click("OUT=/var/cache/build-tool-and-more"), "/var/cache/build-tool-and-more/f3a1c9e2/output")
+    }
 }

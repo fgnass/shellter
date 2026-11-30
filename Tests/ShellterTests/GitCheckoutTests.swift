@@ -61,8 +61,8 @@ final class GitCheckoutTests: XCTestCase {
     }
 
     func testDisplayName() {
-        XCTAssertEqual(GitCheckout.displayName(of: "/p/juice-shop.git"), "juice-shop")
-        XCTAssertEqual(GitCheckout.displayName(of: "/p/juice-shop"), "juice-shop")
+        XCTAssertEqual(GitCheckout.displayName(of: "/p/sample-app.git"), "sample-app")
+        XCTAssertEqual(GitCheckout.displayName(of: "/p/sample-app"), "sample-app")
         XCTAssertEqual(GitCheckout.displayName(of: "/p/.git"), ".git")
     }
 

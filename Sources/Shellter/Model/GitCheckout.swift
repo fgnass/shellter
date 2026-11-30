@@ -58,7 +58,7 @@ struct GitCheckout: Equatable {
         return url.standardizedFileURL.path
     }
 
-    /// The name of a repository folder for display: "juice-shop.git" becomes "juice-shop".
+    /// The name of a repository folder for display: "sample-app.git" becomes "sample-app".
     static func displayName(of repository: String) -> String {
         let name = (repository as NSString).lastPathComponent
         return name.hasSuffix(".git") && name.count > 4 ? String(name.dropLast(4)) : name

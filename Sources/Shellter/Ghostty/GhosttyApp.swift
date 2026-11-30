@@ -31,6 +31,9 @@ protocol TerminalEventHandler: AnyObject {
     func terminal(_ view: TerminalView, didEmit event: TerminalEvent)
     func terminalDidRequestClose(_ view: TerminalView, processAlive: Bool)
     func terminalDidReceiveInput(_ view: TerminalView)
+    /// What a link in the terminal opens: a URL, or a file (also when its path is broken onto
+    /// the next line).
+    func terminal(_ view: TerminalView, urlForLink link: String) -> URL?
     /// The path to insert for a tab or project dragged from the sidebar into a terminal.
     func terminal(_ view: TerminalView, pathForSidebarItem data: Data) -> URL?
 }

@@ -414,6 +414,11 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         sessions.first { $0.view === view }
     }
 
+    func terminal(_ view: TerminalView, urlForLink link: String) -> URL? {
+        let cwd = session(for: view)?.cwd ?? FileManager.default.homeDirectoryForCurrentUser.path
+        return LinkTarget.resolve(link, word: view.wordUnderMouse(), cwd: cwd, lines: view.visibleLines())
+    }
+
     func terminal(_ view: TerminalView, didEmit event: TerminalEvent) {
         guard let s = session(for: view) else { return }
         switch event {
@@ -435,7 +440,11 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         case .commandFinished:
             break
         case .openURL(let link):
-            if let url = LinkTarget.url(for: link, cwd: s.cwd) { NSWorkspace.shared.open(url) }
+            // Ghostty sends this while it holds the lock of the terminal: reading the screen
+            // now (for a path broken onto the next line) would wait for that lock forever.
+            DispatchQueue.main.async { [weak self] in
+                if let url = self?.terminal(view, urlForLink: link) { NSWorkspace.shared.open(url) }
+            }
         case .newTab:
             newTab(cwd: s.cwd)
         case .closeTab:

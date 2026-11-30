@@ -652,6 +652,34 @@ final class TerminalView: NSView {
         return max(0, (bounds.height - rows) / 2)
     }
 
+    /// The word under the mouse, as Ghostty selects it on a double click.
+    func wordUnderMouse() -> String? {
+        guard let surface else { return nil }
+        var text = ghostty_text_s()
+        guard ghostty_surface_quicklook_word(surface, &text) else { return nil }
+        defer { ghostty_surface_free_text(surface, &text) }
+        guard let ptr = text.text, text.text_len > 0 else { return nil }
+        return String(decoding: UnsafeRawBufferPointer(start: ptr, count: Int(text.text_len)), as: UTF8.self)
+    }
+
+    /// The text on the screen, one string per line.
+    func visibleLines() -> [String] {
+        guard let surface else { return [] }
+        let size = ghostty_surface_size(surface)
+        guard size.columns > 0, size.rows > 0 else { return [] }
+        let all = ghostty_selection_s(
+            top_left: ghostty_point_s(tag: GHOSTTY_POINT_VIEWPORT, coord: GHOSTTY_POINT_COORD_TOP_LEFT, x: 0, y: 0),
+            bottom_right: ghostty_point_s(tag: GHOSTTY_POINT_VIEWPORT, coord: GHOSTTY_POINT_COORD_BOTTOM_RIGHT,
+                                          x: UInt32(size.columns - 1), y: UInt32(size.rows - 1)),
+            rectangle: false)
+        var text = ghostty_text_s()
+        guard ghostty_surface_read_text(surface, all, &text) else { return [] }
+        defer { ghostty_surface_free_text(surface, &text) }
+        guard let ptr = text.text, text.text_len > 0 else { return [] }
+        let raw = String(decoding: UnsafeRawBufferPointer(start: ptr, count: Int(text.text_len)), as: UTF8.self)
+        return raw.components(separatedBy: "\n")
+    }
+
     private func cleanedSelection() -> String? {
         guard let surface, ghostty_surface_has_selection(surface) else { return nil }
         var text = ghostty_text_s()
