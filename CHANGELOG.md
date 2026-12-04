@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.4.0](https://github.com/fgnass/shellter/compare/v0.3.0...v0.4.0) (2026-12-04)
+
+
+### Features
+
+* a click on a file path shows it in Quick Look; the context menu on a link has Quick Look, Open, Reveal in Finder and Copy Path (Open Link and Copy Link for a URL) ([c89171c](https://github.com/fgnass/shellter/commit/c89171c7ef04905332eedda29866f528cc4339dc))
+* a dark icon on a transparent background gets a light plate in dark mode, a white one a dark plate in light mode ([75cf071](https://github.com/fgnass/shellter/commit/75cf0714eda52b6563ee5b66c745730c6617ffa4))
+* a folder icon set in the Finder (symbol, emoji or image) is the project icon; the icon search skips nested repositories and finds logos in brand folders, square ones first ([7048361](https://github.com/fgnass/shellter/commit/7048361f3dd97823e198479b2f5e56874129fcc9))
+* git worktrees of a repository are one project in the sidebar; each worktree is a station on the project line with its branch (or its folder and commit when the branch does not tell it apart), with a menu to open, reveal or close it ([4f2506d](https://github.com/fgnass/shellter/commit/4f2506d8c42859cd279f29689c1474706eecf32a))
+* icons in the sidebar context menus; agent logos and the editor entry are monochrome like the other icons ([8227fb1](https://github.com/fgnass/shellter/commit/8227fb1414211c418fc87326adb15cbe1d7f2506))
+
+
+### Bug Fixes
+
+* a click on a path that the program broke onto several lines opens the whole path; the word under the mouse comes before the terminal's link, a variable name or punctuation around the path is left out ([564ed1f](https://github.com/fgnass/shellter/commit/564ed1facaf3d4303563d2336b8c6d11506a9ebb))
+* clicked paths with ~ or relative to the tab's directory open again; a path with line and column opens the file ([bc0d588](https://github.com/fgnass/shellter/commit/bc0d588b172dd071ea9d0e78cc485d73e22cbe00))
+
 ## [0.3.0](https://github.com/fgnass/shellter/compare/v0.2.0...v0.3.0) (2026-11-24)
 
 
