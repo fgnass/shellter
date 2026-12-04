@@ -33,6 +33,7 @@
   <symbol id="i-spin" viewBox="0 0 16 16"><g stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 1.5v3" opacity="1"/><path d="m12.6 3.4-2.1 2.1" opacity=".88"/><path d="M14.5 8h-3" opacity=".76"/><path d="m12.6 12.6-2.1-2.1" opacity=".64"/><path d="M8 14.5v-3" opacity=".52"/><path d="m3.4 12.6 2.1-2.1" opacity=".4"/><path d="M1.5 8h3" opacity=".3"/><path d="m3.4 3.4 2.1 2.1" opacity=".2"/></g></symbol>
   <symbol id="i-copy" viewBox="0 0 20 20"><rect x="6.5" y="6.5" width="10" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13.5 6.5V5.2a1.7 1.7 0 0 0-1.7-1.7H5.2a1.7 1.7 0 0 0-1.7 1.7v6.6a1.7 1.7 0 0 0 1.7 1.7h1.3" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
   <symbol id="i-check" viewBox="0 0 20 20"><path d="m4.5 10.5 3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="3.5" r="1.7"/><circle cx="4.5" cy="12.5" r="1.7"/><circle cx="11.5" cy="5.5" r="1.7"/><path d="M4.5 5.2v5.6M11.5 7.2c0 2.6-2.2 3-4.6 3.6-1.3.3-2.4.9-2.4 2"/></g></symbol>
 </svg>
 
 <header class="top">
@@ -92,6 +93,7 @@
       <p class="kicker">Other apps, too</p>
       <h2 id="h-windows">Opened from the terminal. Found in the sidebar.</h2>
       <p>When a program in a tab opens another app, its window shows below the project: the browser that your coding agent starts, or the PDF that <code>open</code> shows. A click brings it to the front.</p>
+      <p>Editor windows of VS Code, Cursor and the like sit below the project of their folder. The context menu of a project opens it in the editor of your choice.</p>
       <a class="habitab" href="https://habitab.gnass.buzz/">
         <img src="assets/img/habitab.png" alt="" width="44" height="44">
         <span><b>Works well with Habitab ↗</b>Habitab collects the browsers of your coding agents in one window. A click on its row in Shellter opens the session of that agent.</span>
@@ -101,6 +103,65 @@
       <img class="shot" src="assets/img/shot-windows.jpg" width="2720" height="1520" loading="lazy" decoding="async" alt="Shellter in front of the Habitab window. In Shellter's sidebar, Habitab is listed below the tab of the agent that uses it.">
       <figcaption class="note">Habitab shows the agent’s browser. In Shellter, it sits below the tab of that agent.</figcaption>
     </figure>
+  </section>
+
+  <!-- WORKTREES -->
+  <section class="sec sec-flip" id="worktrees" aria-labelledby="h-worktrees">
+    <div class="sec-copy">
+      <p class="kicker">Projects and worktrees</p>
+      <h2 id="h-worktrees">One project. All its worktrees.</h2>
+      <p>Two agents work in parallel, each in its own Git worktree. Shellter keeps them in one project: each worktree is a station on the project line, with its branch and its tabs.</p>
+      <ul class="points">
+        <li>The project icon is the icon of the folder in the Finder, or a logo that Shellter finds in the repository.</li>
+        <li>Closed a project too soon? <kbd>⇧⌘T</kbd> opens it again, with its tabs and agent sessions.</li>
+        <li>Drag an agent tab into a terminal to insert the path of its conversation.</li>
+      </ul>
+    </div>
+    <div class="sec-demo">
+      <div class="sb" style="--c:#e8964a" aria-label="A project in the sidebar with two worktrees">
+        <div class="sb-proj"><span class="sb-icon">W</span>webshop</div>
+        <ol class="sb-line">
+          <li><i class="sb-dot"></i>npm run dev<small>:5174</small></li>
+          <li class="sb-station"><svg class="sb-mark"><use href="#i-branch"/></svg>deposit-badge</li>
+          <li><i class="sb-dot"></i>Show the deposit per bottle<svg class="st-spin"><use href="#i-spin"/></svg></li>
+          <li class="sb-station"><svg class="sb-mark"><use href="#i-branch"/></svg>fix-checkout-total</li>
+          <li><i class="sb-dot"></i>Fix the rounding in the total<svg class="st-bell"><use href="#i-bell"/></svg></li>
+          <li><i class="sb-dot"></i>zsh</li>
+        </ol>
+      </div>
+      <p class="note">The main worktree is at the top. Below it, two worktrees with an agent each.</p>
+    </div>
+  </section>
+
+  <!-- PATHS -->
+  <section class="sec" id="paths" aria-labelledby="h-paths">
+    <div class="sec-copy">
+      <p class="kicker">Paths and links</p>
+      <h2 id="h-paths">Your agent names a file. One click shows it.</h2>
+      <p>Click a file path in the terminal, and Quick Look shows the file. Shellter finds the file also when the agent broke the path onto two lines. <code>~</code> and paths relative to the tab's folder work too.</p>
+      <ul class="points">
+        <li>Right-click a path for Open, Reveal in Finder and Copy Path.</li>
+        <li>A path with line and column, such as <code>main.swift:12:5</code>, opens the file.</li>
+        <li>A web link opens in your browser.</li>
+      </ul>
+    </div>
+    <div class="sec-demo path-demo">
+      <div class="copy-card">
+        <span class="copy-label">In the terminal</span>
+<pre class="copy-term">⏺ The report is ready:
+  <u>~/code/webshop/reports/2026-11/checkout-</u>
+  <u>totals.pdf</u>
+
+  It compares the totals before and after
+  the fix.</pre>
+      </div>
+      <ul class="ctx" aria-label="Context menu of the path">
+        <li class="on">Quick Look<kbd>Click</kbd></li>
+        <li>Open</li>
+        <li>Reveal in Finder</li>
+        <li class="sep">Copy Path</li>
+      </ul>
+    </div>
   </section>
 
   <!-- LOOKS -->

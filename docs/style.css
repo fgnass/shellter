@@ -134,6 +134,29 @@ h2 { font: 700 clamp(32px, 3.8vw, 48px)/1.08 var(--display); letter-spacing: -0.
 .st-spin { color: var(--soft); }
 .st-bell { color: var(--bell); }
 
+/* Worktrees */
+.sb { width: 100%; max-width: 420px; padding: 20px 18px 16px; border-radius: 12px; background: var(--deep); box-shadow: 0 0 0 1px var(--rule), 0 24px 50px -24px rgba(0, 0, 0, 0.7); font-size: 15px; }
+.sb-proj { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--soft); }
+.sb-icon { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: var(--c); color: var(--night); font: 700 13px/1 var(--sans); }
+.sb-line { list-style: none; margin: 4px 0 0 10px; padding: 0; border-left: 2px solid var(--c); }
+.sb-line li { position: relative; display: flex; align-items: center; gap: 8px; padding: 7px 0 7px 22px; color: var(--text); }
+.sb-line li:last-child { border-left: 2px solid var(--deep); margin-left: -2px; }
+.sb-line small { color: var(--soft); font-size: 12px; }
+.sb-line li > svg:last-child:not(.sb-mark) { width: 15px; height: 15px; margin-left: auto; }
+.sb-dot { position: absolute; left: -5px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px var(--deep); }
+.sb-station { padding-top: 14px !important; font-size: 13px; font-weight: 600; color: var(--soft) !important; }
+.sb-mark { position: absolute; left: -9px; top: 50%; margin-top: -1px; width: 16px; height: 16px; color: var(--c); background: var(--deep); box-shadow: 0 0 0 3px var(--deep); }
+
+/* Paths */
+.path-demo { position: relative; width: 100%; }
+.path-demo u { text-decoration: underline var(--teal) 1px; text-underline-offset: 3px; color: var(--teal); }
+.ctx { list-style: none; margin: -46px 0 0 auto; padding: 5px; width: 210px; position: relative; border-radius: 10px; background: rgba(36, 52, 58, 0.92); backdrop-filter: blur(12px); box-shadow: 0 0 0 1px var(--rule), 0 18px 40px -10px rgba(0, 0, 0, 0.8); font-size: 14px; }
+.ctx li { display: flex; justify-content: space-between; align-items: center; padding: 5px 10px; border-radius: 6px; }
+.ctx li.on { background: var(--teal); color: var(--night); }
+.ctx li.on kbd { background: transparent; border-color: rgba(11, 22, 27, 0.4); color: var(--night); font-size: 11px; }
+.ctx li.sep { margin-top: 6px; position: relative; }
+.ctx li.sep::before { content: ""; position: absolute; left: 10px; right: 10px; top: -4px; border-top: 1px solid var(--rule); }
+
 /* Habitab */
 .habitab {
   display: flex; gap: 16px; align-items: flex-start; margin-top: 6px;
