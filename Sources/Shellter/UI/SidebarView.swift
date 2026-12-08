@@ -573,7 +573,9 @@ private struct GroupHeader: View {
                     .help(label.help)
             }
             Spacer(minLength: 0)
-            GitBadge(trees: collapsed ? group.sections.map(\.id) : Array(group.sections.prefix(1).map(\.id)))
+            if !collapsed, let first = group.sections.first {
+                GitBadge(trees: [first.id])
+            }
             if collapsed {
                 CollapsedSummary(sessions: group.sessions)
             }
@@ -612,6 +614,8 @@ private struct GitBadge: View {
             }
             .font(.system(size: 10, weight: .medium))
             .monospacedDigit()
+            .lineLimit(1)
+            .fixedSize()
             .foregroundStyle(.secondary)
             .help(help(status))
         }

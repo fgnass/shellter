@@ -13,7 +13,8 @@ A macOS terminal with vertical tabs, grouped by project. Built on libghostty.
   and `error`. A blocked or failed tab keeps its symbol until the program reports
   something else or ends. The message of the report is the symbol's tooltip.
 - Project headers and worktree stations show uncommitted changes (`±3`) and
-  commits that are not pushed (`↑2`). The tooltip lists the files.
+  commits that are not pushed (`↑2`), but not when collapsed. The tooltip
+  lists the files.
 - A click on a project header collapses the project. The header then shows the
   number of its tabs and the most urgent status. ⌘J still finds its tabs.
 - While Shellter is in the background, macOS shows a notification when a tab
