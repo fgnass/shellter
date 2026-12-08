@@ -572,12 +572,14 @@ private struct GroupHeader: View {
                 WorktreeLabelView(label: label, small: true)
                     .help(label.help)
             }
-            Spacer(minLength: 0)
-            if !collapsed, let first = group.sections.first {
-                GitBadge(trees: [first.id])
-            }
             if collapsed {
-                CollapsedSummary(sessions: group.sessions)
+                TabCount(count: group.sessions.count)
+            }
+            Spacer(minLength: 0)
+            if collapsed {
+                StatusBadge(state: group.sessions.map(\.activity).max { $0.urgency < $1.urgency } ?? .idle)
+            } else if let first = group.sections.first {
+                GitBadge(trees: [first.id])
             }
             Image(systemName: "chevron.right")
                 .font(.system(size: 9, weight: .bold))
@@ -601,7 +603,7 @@ private struct GroupHeader: View {
 }
 
 /// What is not committed (±files) or not pushed (↑commits) in the working trees `trees`.
-/// Neutral and small: a reminder, not a call for attention. The tooltip lists the files.
+/// Red for changes, green for commits to push, small. The tooltip lists the files.
 private struct GitBadge: View {
     let trees: [String]
     @ObservedObject private var git = GitStatusStore.shared
@@ -609,14 +611,17 @@ private struct GitBadge: View {
     var body: some View {
         if let status = git.total(trees), !status.isClean {
             HStack(spacing: 4) {
-                if !status.changed.isEmpty { Text("±\(status.changed.count)") }
-                if let ahead = status.ahead, ahead > 0 { Text("↑\(ahead)") }
+                if !status.changed.isEmpty {
+                    Text("±\(status.changed.count)").foregroundStyle(Color.red.opacity(0.85))
+                }
+                if let ahead = status.ahead, ahead > 0 {
+                    Text("↑\(ahead)").foregroundStyle(Color.green.opacity(0.85))
+                }
             }
             .font(.system(size: 10, weight: .medium))
             .monospacedDigit()
             .lineLimit(1)
             .fixedSize()
-            .foregroundStyle(.secondary)
             .help(help(status))
         }
     }
@@ -635,27 +640,20 @@ private struct GitBadge: View {
     }
 }
 
-/// The tabs of a collapsed project in its header: an icon for each agent or dev server,
-/// and the most urgent status of all tabs.
-private struct CollapsedSummary: View {
-    let sessions: [Session]
+/// The number of tabs of a collapsed project, next to its name.
+private struct TabCount: View {
+    let count: Int
 
     var body: some View {
-        HStack(spacing: 4) {
-            Text("\(sessions.count)")
-                .font(.system(size: 10, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(.primary.opacity(0.75))
-                .padding(.horizontal, 6)
-                .frame(minWidth: 18, minHeight: 16)
-                .background(Capsule().fill(.primary.opacity(0.2)))
-                .help(sessions.count == 1 ? "1 tab" : "\(sessions.count) tabs")
-            StatusBadge(state: state)
-        }
-    }
-
-    private var state: ActivityState {
-        sessions.map(\.activity).max { $0.urgency < $1.urgency } ?? .idle
+        Text("\(count)")
+            .font(.system(size: 10, weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(.primary.opacity(0.75))
+            .padding(.horizontal, 6)
+            .frame(minWidth: 18, minHeight: 16)
+            .background(Capsule().fill(.primary.opacity(0.2)))
+            .fixedSize()
+            .help(count == 1 ? "1 tab" : "\(count) tabs")
     }
 }
 
