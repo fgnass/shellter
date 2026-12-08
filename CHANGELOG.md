@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.4.0](https://github.com/fgnass/shellter/compare/v0.3.0...v0.4.0) (2026-12-08)
+
+
+### Features
+
+* a click on a file path shows it in Quick Look; the context menu on a link has Quick Look, Open, Reveal in Finder and Copy Path (Open Link and Copy Link for a URL) ([c89171c](https://github.com/fgnass/shellter/commit/c89171c7ef04905332eedda29866f528cc4339dc))
+* a click on a project header collapses the project; the header shows the agents and the most urgent status of its tabs, ⌘J and the edge hints still find them, ⌃Tab and ⌘1…9 skip them ([1d86d62](https://github.com/fgnass/shellter/commit/1d86d6210e855a047be8ad817a10ea1ae0ba6c21))
+* a dark icon on a transparent background gets a light plate in dark mode, a white one a dark plate in light mode ([75cf071](https://github.com/fgnass/shellter/commit/75cf0714eda52b6563ee5b66c745730c6617ffa4))
+* a folder icon set in the Finder (symbol, emoji or image) is the project icon; the icon search skips nested repositories and finds logos in brand folders, square ones first ([7048361](https://github.com/fgnass/shellter/commit/7048361f3dd97823e198479b2f5e56874129fcc9))
+* custom agents in Settings → Agents: Shellter finds them by the name of their program, shows them with a letter icon in their color, offers New Session and starts them again with their resume command after a reboot; they can report their status with OSC 7501 ([f8f72b2](https://github.com/fgnass/shellter/commit/f8f72b2c235f65ce81e65c454617e20e142b43e1))
+* git worktrees of a repository are one project in the sidebar; each worktree is a station on the project line with its branch (or its folder and commit when the branch does not tell it apart), with a menu to open, reveal or close it ([4f2506d](https://github.com/fgnass/shellter/commit/4f2506d8c42859cd279f29689c1474706eecf32a))
+* icons in the sidebar context menus; agent logos and the editor entry are monochrome like the other icons ([8227fb1](https://github.com/fgnass/shellter/commit/8227fb1414211c418fc87326adb15cbe1d7f2506))
+* programs can report their status with OSC 7501: blocked (approval, question, login) and error show in the sidebar until the program goes on; a Ghostty patch in patches/ passes the reports to the app ([d26870b](https://github.com/fgnass/shellter/commit/d26870be4a147520d734d147107baacc9e0456ef))
+* Shellter checks GitHub once a day for a new release and offers to install it from the sidebar; install.sh replaces the running app and keeps the tabs running ([a8e8c77](https://github.com/fgnass/shellter/commit/a8e8c77e12b7a635e8ce05cdf256b5cfeeee4a50))
+
+
+### Bug Fixes
+
+* a click on a path that the program broke onto several lines opens the whole path; the word under the mouse comes before the terminal's link, a variable name or punctuation around the path is left out ([564ed1f](https://github.com/fgnass/shellter/commit/564ed1facaf3d4303563d2336b8c6d11506a9ebb))
+* a collapsed project header shows the number of its tabs instead of a row of agent icons, which looked like a rating; a status symbol still shows next to it when a tab needs you ([9d6226f](https://github.com/fgnass/shellter/commit/9d6226f53e9564666b23e8d55a903d6697373660))
+* clicked paths with ~ or relative to the tab's directory open again; a path with line and column opens the file ([bc0d588](https://github.com/fgnass/shellter/commit/bc0d588b172dd071ea9d0e78cc485d73e22cbe00))
+* the tab count badge of a collapsed project has the project color, so it stands out from the sidebar ([10685e7](https://github.com/fgnass/shellter/commit/10685e7c1342ed6af87ee48cf1c9fa071beff0f9))
+* the tab count badge of a collapsed project is neutral gray again, with enough contrast to read it ([e672660](https://github.com/fgnass/shellter/commit/e672660e05b166bc1548ec536ebca85185a04f7e))
+* the tab count of a collapsed project sits on a capsule badge ([0158dc9](https://github.com/fgnass/shellter/commit/0158dc9741334d38d67c6e536b649709da7aa715))
+
 ## [0.3.0](https://github.com/fgnass/shellter/compare/v0.2.0...v0.3.0) (2026-11-24)
 
 
