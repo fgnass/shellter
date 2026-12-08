@@ -246,6 +246,14 @@ struct WindowSettingsView: View {
                     .foregroundStyle(.secondary)
             }
             Section("Transparency") {
+                Picker("Glass", selection: Binding(
+                    get: { settings.state.glass ?? .clear },
+                    set: { settings.state.glass = $0 }
+                )) {
+                    ForEach(AppearanceSettings.Glass.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .disabled(opacity >= 1)
                 LabeledContent("Background opacity") {
                     HStack {
                         Slider(value: Binding(
@@ -268,9 +276,10 @@ struct WindowSettingsView: View {
                             .frame(width: 44, alignment: .trailing)
                     }
                 }
-                .disabled(opacity >= 1)
-                Text("Below opacity 100 %, the desktop and the windows behind Shellter show "
-                     + "through the theme background, blurred by the given radius.")
+                .disabled(opacity >= 1 || settings.state.glass == .dark)
+                Text("Below opacity 100 %, the windows behind Shellter show through the theme "
+                     + "background. Clear: blurred by the given radius. Dark: blurred and darkened, "
+                     + "so a light window behind does not make the terminal light.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

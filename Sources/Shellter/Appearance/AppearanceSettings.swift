@@ -21,6 +21,23 @@ final class AppearanceSettings: ObservableObject {
         var backgroundBlur: Int?
         /// nil: the sidebar uses the terminal colors.
         var sidebarStyle: SidebarStyle?
+        /// What shows through a transparent terminal. nil: clear.
+        var glass: Glass?
+    }
+
+    enum Glass: String, Codable, CaseIterable, Identifiable {
+        /// The desktop, blurred by `background-blur`, as in Ghostty.
+        case clear
+        /// The dark HUD material of macOS: it blurs and darkens what is behind the window,
+        /// so a light window behind does not make a dark theme light.
+        case dark
+        var id: String { rawValue }
+        var label: String {
+            switch self {
+            case .clear: "Clear"
+            case .dark: "Dark"
+            }
+        }
     }
 
     enum SidebarStyle: String, Codable, CaseIterable, Identifiable {

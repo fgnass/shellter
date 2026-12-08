@@ -9,6 +9,7 @@ final class WindowChrome: ObservableObject {
     @Published private(set) var background: NSColor = .windowBackgroundColor
     @Published private(set) var opacity: Double = 1
     @Published private(set) var blur = 0
+    @Published private(set) var glass: AppearanceSettings.Glass = .clear
     @Published private(set) var isDark = true
     @Published private(set) var sidebarStyle: AppearanceSettings.SidebarStyle = .terminal
 
@@ -22,6 +23,11 @@ final class WindowChrome: ObservableObject {
             .map(\.sidebarStyle)
             .removeDuplicates()
             .sink { [weak self] style in self?.sidebarStyle = (style ?? .terminal).effective }
+            .store(in: &bag)
+        AppearanceSettings.shared.$state
+            .map { $0.glass ?? .clear }
+            .removeDuplicates()
+            .sink { [weak self] glass in self?.glass = glass }
             .store(in: &bag)
         update()
     }
@@ -49,7 +55,11 @@ final class WindowChrome: ObservableObject {
     /// The macOS sidebar material behind the whole window, for the macOS sidebar style only.
     /// A transparent terminal otherwise shows the desktop through the theme color, blurred
     /// by the window server as in Ghostty: the material is gray and makes a dark theme light.
-    var showsMaterial: Bool { sidebarStyle == .system }
+    /// With dark glass, a transparent terminal shows the HUD material instead.
+    var showsMaterial: Bool { sidebarStyle == .system || darkGlass }
+
+    /// The dark HUD material behind a transparent terminal.
+    var darkGlass: Bool { glass == .dark && opacity < 1 }
 
     /// The floating glass sidebar of macOS 26. It gets its own material, so the window
     /// needs none.

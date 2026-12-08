@@ -167,7 +167,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         WindowChrome.shared.apply(to: window)
         updateSidebarItem()
         let chrome = WindowChrome.shared
-        root.setMaterial(chrome.showsMaterial)
+        root.setMaterial(chrome.showsMaterial, dark: chrome.darkGlass)
         root.setBackdrop(chrome.floatingSidebar ? chrome.background.withAlphaComponent(chrome.opacity) : nil)
         split.splitView.needsDisplay = true
     }
@@ -281,8 +281,16 @@ final class ChromeRootController: NSViewController {
         view = v
     }
 
-    func setMaterial(_ on: Bool) {
+    /// `dark`: the HUD material, which darkens what is behind the window; it stays the
+    /// same in an inactive window. Else the macOS sidebar material.
+    func setMaterial(_ on: Bool, dark: Bool = false) {
         material.isHidden = !on
+        let kind: NSVisualEffectView.Material = dark ? .hudWindow : .sidebar
+        if material.material != kind { material.material = kind }
+        let state: NSVisualEffectView.State = dark ? .active : .followsWindowActiveState
+        if material.state != state { material.state = state }
+        let appearance = dark ? NSAppearance(named: .darkAqua) : nil
+        if material.appearance != appearance { material.appearance = appearance }
     }
 
     /// The terminal background behind the floating sidebar, so the terminal seems to
