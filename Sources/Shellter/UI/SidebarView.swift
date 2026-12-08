@@ -552,7 +552,6 @@ private struct GroupHeader: View {
     /// The selected tab is in this collapsed project.
     var selected = false
     @State private var hovered = false
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         HStack(spacing: 7) {
@@ -569,8 +568,7 @@ private struct GroupHeader: View {
             }
             Spacer(minLength: 0)
             if collapsed {
-                CollapsedSummary(sessions: group.sessions,
-                                 color: Color(nsColor: group.color(dark: colorScheme == .dark)))
+                CollapsedSummary(sessions: group.sessions)
             }
             Image(systemName: "chevron.right")
                 .font(.system(size: 9, weight: .bold))
@@ -597,18 +595,16 @@ private struct GroupHeader: View {
 /// and the most urgent status of all tabs.
 private struct CollapsedSummary: View {
     let sessions: [Session]
-    /// The project color.
-    let color: Color
 
     var body: some View {
         HStack(spacing: 4) {
             Text("\(sessions.count)")
                 .font(.system(size: 10, weight: .semibold))
                 .monospacedDigit()
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary.opacity(0.75))
                 .padding(.horizontal, 6)
                 .frame(minWidth: 18, minHeight: 16)
-                .background(Capsule().fill(color.opacity(0.85)))
+                .background(Capsule().fill(.primary.opacity(0.2)))
                 .help(sessions.count == 1 ? "1 tab" : "\(sessions.count) tabs")
             StatusBadge(state: state)
         }
