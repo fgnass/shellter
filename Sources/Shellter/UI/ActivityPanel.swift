@@ -34,7 +34,7 @@ final class ActivityPanel: NSObject, NSWindowDelegate {
                          styleMask: [.borderless, .fullSizeContentView], backing: .buffered, defer: false)
         p.isOpaque = false
         p.backgroundColor = .clear
-        p.hasShadow = true
+        p.hasShadow = false   // the window shadow is square; the glass draws its own edge
         p.appearance = window.effectiveAppearance   // dark with a dark theme, as the window
         p.level = .floating
         p.delegate = self
@@ -155,8 +155,7 @@ struct ActivityList: View {
         }
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(PanelBackground())
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.12)))
+        .modifier(PanelBackground())
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
@@ -214,12 +213,20 @@ struct PanelTabRow: View {
     }
 }
 
-/// The background of the panels: the background color of the terminal theme, as the
-/// sidebar has it, so the panel looks like part of the window.
-struct PanelBackground: View {
+/// The background of the panels: Liquid Glass on macOS 26, like the app switcher of macOS;
+/// before, the background color of the terminal theme, as the sidebar has it.
+struct PanelBackground: ViewModifier {
     @ObservedObject private var chrome = WindowChrome.shared
+    static let radius: CGFloat = 18
 
-    var body: some View {
-        RoundedRectangle(cornerRadius: 12).fill(Color(nsColor: chrome.background))
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Self.radius)
+        if #available(macOS 26, *) {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content
+                .background(shape.fill(Color(nsColor: chrome.background)))
+                .overlay(shape.strokeBorder(.primary.opacity(0.12)))
+        }
     }
 }

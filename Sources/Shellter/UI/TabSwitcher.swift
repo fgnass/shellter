@@ -76,7 +76,7 @@ final class TabSwitcher {
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isOpaque = false
         p.backgroundColor = .clear
-        p.hasShadow = true
+        p.hasShadow = false   // the window shadow is square; the glass draws its own edge
         p.appearance = window.effectiveAppearance   // dark with a dark theme, as the window
         p.ignoresMouseEvents = true
         let host = NSHostingView(rootView: SwitcherList(model: model))
@@ -139,7 +139,6 @@ private struct SwitcherList: View {
         }
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(PanelBackground())
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.12)))
+        .modifier(PanelBackground())
     }
 }
