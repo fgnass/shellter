@@ -40,11 +40,22 @@ final class ProgramStatusTests: XCTestCase {
         var r = ProgramStatusRecords()
         r.apply(id: "", ProgramStatus(state: .working))
         r.apply(id: "helper", ProgramStatus(state: .blocked, kind: .question))
-        r.removeWorking()
+        r.remove([.working])
         XCTAssertEqual(r.summary?.state, .blocked)
         r.apply(id: "helper", nil)
         r.apply(id: "", ProgramStatus(state: .working))
-        r.removeWorking()
+        r.remove([.working])
+        XCTAssertTrue(r.isEmpty)
+    }
+
+    func testPromptKeepsDoneAndError() {
+        var r = ProgramStatusRecords()
+        r.apply(id: "build", ProgramStatus(state: .failed))
+        r.apply(id: "deploy", ProgramStatus(state: .blocked, kind: .auth))
+        r.apply(id: "", ProgramStatus(state: .working))
+        r.remove([.working, .blocked, .idle])
+        XCTAssertEqual(r.summary?.state, .failed)
+        r.remove([.done, .failed])
         XCTAssertTrue(r.isEmpty)
     }
 }

@@ -168,21 +168,37 @@ final class Session: ObservableObject, Identifiable {
     /// A report from OSC 7501. `nil` clears the record `id` and its children.
     func setProgramStatus(id: String, _ status: ProgramStatus?) {
         programStatus.apply(id: id, status)
+        statusOutlivedProgram = false
         recompute()
     }
+
+    /// The records of a program that ended: done and error stay until the user looks.
+    private var statusOutlivedProgram = false
 
     /// The program stopped working: records that say `working` go, the others stay.
     func endProgramWork() {
-        let before = programStatus
-        programStatus.removeWorking()
-        if programStatus != before { recompute() }
+        removeProgramStatus([.working])
     }
 
-    /// The program ended (the shell shows its prompt again): its records go too.
-    func clearProgramStatus() {
-        guard !programStatus.isEmpty else { return }
-        programStatus.removeAll()
-        recompute()
+    /// The program ended (the shell shows its prompt again). As the protocol says, working
+    /// and blocked records go; done and error stay, so the user still sees that the build
+    /// failed, until they select the tab or type in it.
+    func programDidEnd() {
+        removeProgramStatus([.working, .blocked, .idle])
+        statusOutlivedProgram = !programStatus.isEmpty
+    }
+
+    /// The user looked at the tab: records that outlived their program go.
+    func dismissEndedProgramStatus() {
+        guard statusOutlivedProgram else { return }
+        statusOutlivedProgram = false
+        removeProgramStatus([.done, .failed])
+    }
+
+    private func removeProgramStatus(_ states: Set<ProgramStatus.State>) {
+        let before = programStatus
+        programStatus.remove(states)
+        if programStatus != before { recompute() }
     }
 
     func setProgress(_ active: Bool) {

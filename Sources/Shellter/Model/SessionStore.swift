@@ -434,6 +434,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         if collapsed.contains(s.groupRoot) { collapsed.remove(s.groupRoot) }
         s.lastActivity = Date()
         s.clearAttention()
+        s.dismissEndedProgramStatus()
         onShow?(s)
         scheduleSave()
     }
@@ -480,7 +481,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             // The zmx session ended (e.g. `exit` in the shell): close the tab, as without zmx.
             if s.zmxSession != nil { close(s, force: true) }
         case .commandFinished:
-            s.clearProgramStatus()
+            s.programDidEnd()
         case .openURL(let link):
             // Ghostty sends this while it holds the lock of the terminal: reading the screen
             // now (for a path broken onto the next line) would wait for that lock forever.
@@ -512,7 +513,9 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
     }
 
     func terminalDidReceiveInput(_ view: TerminalView) {
-        session(for: view)?.clearAttention()
+        guard let s = session(for: view) else { return }
+        s.clearAttention()
+        s.dismissEndedProgramStatus()
     }
 
     func terminal(_ view: TerminalView, pathForSidebarItem data: Data) -> URL? {

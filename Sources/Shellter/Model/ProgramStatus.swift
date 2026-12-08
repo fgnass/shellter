@@ -3,7 +3,7 @@ import Foundation
 /// A status report from a program (OSC 7501, the program status protocol): what it does,
 /// or what it needs from the user. libghostty parses and checks the report.
 struct ProgramStatus: Equatable {
-    enum State: Equatable { case idle, working, done, blocked, failed }
+    enum State: Hashable { case idle, working, done, blocked, failed }
     /// What a blocked program needs.
     enum Kind: Equatable { case permission, question, auth }
 
@@ -35,8 +35,10 @@ struct ProgramStatusRecords: Equatable {
 
     mutating func removeAll() { records = [:] }
 
-    /// Removes the records that say `working`; blocked, failed and done stay.
-    mutating func removeWorking() { records = records.filter { $0.value.state != .working } }
+    /// Removes the records in one of `states`.
+    mutating func remove(_ states: Set<ProgramStatus.State>) {
+        records = records.filter { !states.contains($0.value.state) }
+    }
 
     /// The record that matters most for the tab: blocked, then failed, then working.
     /// Among records of the same state, the program itself ("") first.
