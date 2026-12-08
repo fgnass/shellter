@@ -44,6 +44,9 @@ struct SettingsView: View {
             WindowSettingsView()
                 .tabItem { Label("Window", systemImage: "macwindow") }
                 .tag("window")
+            AgentSettingsView()
+                .tabItem { Label("Agents", systemImage: "sparkles") }
+                .tag("agents")
         }
         .padding(16)
     }
@@ -262,6 +265,69 @@ struct WindowSettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+// MARK: - Agents
+
+struct AgentSettingsView: View {
+    @ObservedObject private var agents = CustomAgents.shared
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(Agent.builtins, id: \.self) { agent in
+                    Label { Text(agent.name) } icon: { AgentIcon(agent: agent, size: 16) }
+                }
+            } header: {
+                Text("Built-in")
+            } footer: {
+                Text("Shellter finds these agents by their program. It shows their status in the "
+                     + "sidebar and starts them again where they were after a reboot.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            ForEach($agents.list) { $agent in
+                Section {
+                    CustomAgentFields(agent: $agent)
+                } header: {
+                    HStack {
+                        Label { Text(agent.displayName) } icon: { AgentIcon(agent: .custom(agent), size: 16) }
+                        Spacer()
+                        Button("Remove", role: .destructive) { agents.remove(id: agent.id) }
+                            .buttonStyle(.link)
+                    }
+                }
+            }
+            Section {
+                Button("Add Agent", systemImage: "plus") { agents.add() }
+            } footer: {
+                Text("Add other coding agents here. Shellter finds an agent by the name of its "
+                     + "program (also as a script that node or python runs). The agent gets its "
+                     + "icon in the sidebar, the menu item New Session, and starts again with the "
+                     + "resume command after a reboot. To show more than working and idle, the "
+                     + "agent can report its status with OSC 7501.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct CustomAgentFields: View {
+    @Binding var agent: CustomAgent
+
+    var body: some View {
+        TextField("Name", text: $agent.name, prompt: Text("e.g. Qwen Code"))
+        TextField("Program", text: $agent.programs, prompt: Text("e.g. qwen"))
+        TextField("Start command", text: $agent.command, prompt: Text(agent.programNames.first ?? "Program name"))
+        TextField("Resume command", text: $agent.resume, prompt: Text(agent.startCommand.isEmpty
+                                                                       ? "e.g. qwen --continue" : agent.startCommand))
+        ColorPicker("Color", selection: Binding(
+            get: { Color(nsColor: agent.nsColor) },
+            set: { agent.color = CustomAgent.hex(NSColor($0)) }
+        ), supportsOpacity: false)
     }
 }
 

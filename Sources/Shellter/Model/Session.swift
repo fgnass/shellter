@@ -246,6 +246,6 @@ final class Session: ObservableObject, Identifiable {
 
     var saved: Saved {
         Saved(id: id, cwd: cwd, title: rawTitle, customTitle: customTitle,
-              agent: agent?.rawValue, agentSession: agentSession)
+              agent: agent?.id, agentSession: agentSession)
     }
 }

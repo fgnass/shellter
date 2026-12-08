@@ -34,7 +34,7 @@ enum AgentSession {
                 }
             }
             return nil
-        case .opencode:
+        case .opencode, .custom:
             return nil
         }
     }
@@ -47,6 +47,7 @@ enum AgentSession {
         case .pi: return session.map { "pi --session \(Shell.quote($0))" } ?? "pi --continue"
         case .opencode: return "opencode --continue"
         case .antigravity: return session.map { "agy --conversation \(Shell.quote($0))" } ?? "agy --continue"
+        case .custom(let c): return c.resumeCommand
         }
     }
 
@@ -59,7 +60,7 @@ enum AgentSession {
         case .claude: return session.map { "claude --resume \(Shell.quote($0)) --fork-session" + named }
         case .codex: return session.map { "codex fork \(Shell.quote($0))" } ?? "codex fork --last"
         case .pi: return session.map { "pi --fork \(Shell.quote($0))" + named }
-        case .opencode, .antigravity: return nil
+        case .opencode, .antigravity, .custom: return nil
         }
     }
 
@@ -82,7 +83,7 @@ enum AgentSession {
         case .antigravity:
             let url = home.appendingPathComponent(".gemini/antigravity-cli/conversations/\(session).db")
             return fm.fileExists(atPath: url.path) ? url : nil
-        case .opencode:
+        case .opencode, .custom:
             return nil
         }
     }

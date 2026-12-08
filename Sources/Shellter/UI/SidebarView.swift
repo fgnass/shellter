@@ -392,7 +392,7 @@ struct SidebarView: View {
         }
         Button("New Tab Here", systemImage: "plus.square") { store.newTab(cwd: group.id) }
         // A fresh session of each agent that already runs in the project, in its root.
-        let agents = Agent.allCases.filter { a in group.sessions.contains { $0.agent == a } }
+        let agents = Agent.all.filter { a in group.sessions.contains { $0.agent == a } }
         if let last = group.sessions.last {
             ForEach(agents, id: \.self) { agent in
                 Button { store.newAgentSession(next: last, agent: agent, cwd: group.id) } label: {

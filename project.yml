@@ -71,6 +71,7 @@ targets:
     sources:
       - path: Tests/ShellterTests
       - path: Sources/Shellter/Model/Agent.swift
+      - path: Sources/Shellter/Model/CustomAgent.swift
       - path: Sources/Shellter/Model/AgentSession.swift
       - path: Sources/Shellter/Model/ProcessInspector.swift
       - path: Sources/Shellter/Model/LinkedWindows.swift

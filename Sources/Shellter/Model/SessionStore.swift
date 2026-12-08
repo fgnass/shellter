@@ -237,7 +237,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             let s = newTab(cwd: saved.cwd, select: false)
             s.rawTitle = saved.title
             s.customTitle = saved.customTitle
-            if let agent = saved.agent.flatMap(Agent.init(rawValue:)) {
+            if let agent = saved.agent.flatMap { Agent(id: $0) } {
                 s.agent = agent
                 s.agentSession = saved.agentSession
                 s.initialInput = AgentSession.resumeCommand(agent, session: saved.agentSession) + "\n"
@@ -718,7 +718,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         for saved in state.sessions {
             let s = Session(id: saved.id, cwd: saved.cwd, title: saved.title)
             s.customTitle = saved.customTitle
-            if let agent = saved.agent.flatMap(Agent.init(rawValue:)) {
+            if let agent = saved.agent.flatMap { Agent(id: $0) } {
                 s.agent = agent
                 s.agentSession = saved.agentSession
                 if s.zmxSession.map({ !alive.contains($0) }) ?? true {
