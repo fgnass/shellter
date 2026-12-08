@@ -596,19 +596,13 @@ private struct GroupHeader: View {
 private struct CollapsedSummary: View {
     let sessions: [Session]
 
-    private static let maxIcons = 5
-
     var body: some View {
-        let marked = sessions.filter { $0.agent != nil || $0.serverIcon != nil }
-        HStack(spacing: 3) {
-            ForEach(marked.prefix(Self.maxIcons)) { s in
-                TabIcon(session: s, size: 12, width: 12)
-            }
-            if marked.count > Self.maxIcons {
-                Text("+\(marked.count - Self.maxIcons)")
-                    .font(.system(size: 10, weight: .medium))
-                    .monospacedDigit()
-            }
+        HStack(spacing: 4) {
+            Text("\(sessions.count)")
+                .font(.system(size: 10, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .help(sessions.count == 1 ? "1 tab" : "\(sessions.count) tabs")
             StatusBadge(state: state)
         }
     }
@@ -883,7 +877,6 @@ struct ContrastIcon: View {
 private struct TabIcon: View {
     @ObservedObject var session: Session
     let size: CGFloat
-    var width: CGFloat = 20
 
     var body: some View {
         Group {
@@ -899,7 +892,7 @@ private struct TabIcon: View {
                     .help("Shell")
             }
         }
-        .frame(width: width)
+        .frame(width: 20)
     }
 }
 

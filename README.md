@@ -13,7 +13,7 @@ A macOS terminal with vertical tabs, grouped by project. Built on libghostty.
   and `error`. A blocked or failed tab keeps its symbol until the program reports
   something else or ends. The message of the report is the symbol's tooltip.
 - A click on a project header collapses the project. The header then shows the
-  agents of its tabs and the most urgent status. ⌘J still finds its tabs.
+  number of its tabs and the most urgent status. ⌘J still finds its tabs.
 - Shellter knows the coding agents Claude Code, Codex, OpenCode, Pi and
   Antigravity: each gets its logo in the sidebar, the menu items New Session
   and Branch Session, and starts again where it was after a reboot. Add other
