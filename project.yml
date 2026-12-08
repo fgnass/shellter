@@ -37,6 +37,8 @@ targets:
         buildPhase: resources
       - path: Resources/defaults.config
         buildPhase: resources
+      - path: install.sh
+        buildPhase: resources
       - path: Resources/AppIcon.icon
         type: file
         buildPhase: resources
@@ -79,6 +81,7 @@ targets:
       - path: Sources/Shellter/Model/RecentProjects.swift
       - path: Sources/Shellter/Model/GitCheckout.swift
       - path: Sources/Shellter/Model/LinkTarget.swift
+      - path: Sources/Shellter/Model/ReleaseVersion.swift
       - path: Sources/Shellter/Model/IconResolver.swift
       - path: Sources/Shellter/UI/SidebarSettings.swift
       - path: Sources/Shellter/UI/ProjectColors.swift

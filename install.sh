@@ -9,11 +9,16 @@
 # when the check passes, and it comes back if the replacement fails.
 # The shells in Shellter's tabs keep running during the update (zmx sessions);
 # the new version attaches to them again.
+#
+# Shellter's own update runs this script from the app bundle, with:
+#   SHELLTER_URL       the zip of the new release
+#   SHELLTER_APP       the installed app to replace (default ~/Applications/Shellter.app)
+#   SHELLTER_QUIT_PID  the running Shellter: it gets SIGTERM (saves its tabs and quits)
 set -eu
 
 URL="${SHELLTER_URL:-https://github.com/fgnass/shellter/releases/latest/download/Shellter.zip}"
-DEST="$HOME/Applications"
-APP="$DEST/Shellter.app"
+APP="${SHELLTER_APP:-$HOME/Applications/Shellter.app}"
+DEST="$(dirname "$APP")"
 BUNDLE_ID="com.fgnass.shellter"
 TMP="$(mktemp -d)"
 cleanup() {
@@ -42,9 +47,16 @@ lipo -archs "$NEW/Contents/MacOS/Shellter" | grep -qw arm64 || fail "The app is 
 codesign --verify --deep --strict "$NEW" 2>/dev/null || fail "The signature of the app is not valid."
 
 # Ask a running Shellter to quit, and wait for it. Quitting only detaches the tabs.
-running() { pgrep -f "$APP/Contents/MacOS/Shellter" >/dev/null; }
+running() {
+  if [ -n "${SHELLTER_QUIT_PID:-}" ]; then kill -0 "$SHELLTER_QUIT_PID" 2>/dev/null
+  else pgrep -f "$APP/Contents/MacOS/Shellter" >/dev/null; fi
+}
 if running; then
-  osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
+  if [ -n "${SHELLTER_QUIT_PID:-}" ]; then
+    kill -TERM "$SHELLTER_QUIT_PID" 2>/dev/null || true
+  else
+    osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
+  fi
   i=0
   while running; do
     i=$((i + 1))

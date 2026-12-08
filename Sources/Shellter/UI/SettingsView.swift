@@ -161,6 +161,7 @@ struct WindowSettingsView: View {
     @ObservedObject private var layout = SidebarSettings.shared
     @ObservedObject private var chrome = WindowChrome.shared
     @ObservedObject private var editors = EditorSettings.shared
+    @ObservedObject private var updater = Updater.shared
     @State private var axAccess = LinkedWindows.hasAccess
 
     private var opacity: Double { settings.state.backgroundOpacity ?? chrome.opacity }
@@ -245,6 +246,17 @@ struct WindowSettingsView: View {
                 Text("Below opacity 100 %, the terminal gets the frosted material of the macOS "
                      + "sidebar, tinted with the theme background. Lower opacity: more material, "
                      + "less theme color.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            Section("Updates") {
+                Toggle("Check for updates automatically", isOn: $updater.automatic)
+                LabeledContent("Version \(updater.current?.description ?? "?")") {
+                    Button("Check Now") { updater.check(interactive: true) }
+                }
+                Text("Once a day, Shellter asks GitHub for the latest release. When there is a "
+                     + "new one, a button shows at the bottom of the sidebar. The update keeps "
+                     + "the programs in your tabs running.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

@@ -25,6 +25,12 @@ curl -fsSL https://raw.githubusercontent.com/fgnass/shellter/main/install.sh | s
 Installs the latest release into `~/Applications` (Apple silicon). Run it again to
 update; the shells in the tabs keep running during the update.
 
+Shellter checks GitHub for a new release once a day (Settings → Window → Updates,
+or Shellter → Check for Updates…). A button at the bottom of the sidebar then
+installs it: the app runs the bundled `install.sh` with `SHELLTER_APP` (the app to
+replace) and `SHELLTER_QUIT_PID` (the app quits with SIGTERM after the download
+passed its checks).
+
 Releases: release-please keeps a release pull request up to date from the commit
 messages (`fix:` patch, `feat:` minor). Merging it tags the release, and the
 workflow attaches `Shellter.zip`. `./scripts/build.sh release` builds the same zip

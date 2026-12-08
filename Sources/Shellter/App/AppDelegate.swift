@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.onEmpty = { NSApp.terminate(nil) }
         store.start()
         handleTerminationSignal()
+        Updater.shared.start()
         wc.showWindow(nil)
         wc.showSelected()
         NSApp.activate(ignoringOtherApps: true)
@@ -101,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func toggleSidebar(_ sender: Any?) { windowController?.toggleSidebar(sender) }
     @objc func toggleCompact(_ sender: Any?) { windowController?.toggleCompact(sender) }
     @objc func showSettings(_ sender: Any?) { SettingsWindowController.open() }
+    @objc func checkForUpdates(_ sender: Any?) { Updater.shared.check(interactive: true) }
 
     // MARK: Menu
 
@@ -124,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         submenu("Shellter", [
             item("About Shellter", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
+            item("Check for Updates…", #selector(checkForUpdates(_:)), "", target: self),
             .separator(),
             item("Settings…", #selector(showSettings(_:)), ",", target: self),
             .separator(),

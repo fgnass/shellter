@@ -7,6 +7,7 @@ struct SidebarView: View {
     @ObservedObject private var layout = SidebarSettings.shared
     @ObservedObject private var projectColors = ProjectColors.shared
     @ObservedObject private var editors = EditorSettings.shared
+    @ObservedObject private var updater = Updater.shared
     @Environment(\.colorScheme) private var colorScheme
     @State private var dropTargeted = false
     /// The item that the user drags inside the sidebar.
@@ -36,6 +37,7 @@ struct SidebarView: View {
                 .help("New Tab (⌘T)")
                 .focusable(false)
                 Spacer()
+                updateButton
                 recentMenu
             }
             .padding(.horizontal, 12)
@@ -52,6 +54,21 @@ struct SidebarView: View {
             }
         }
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted, perform: openDropped)
+    }
+
+    /// Shows when a new release is available. A click offers to install it.
+    @ViewBuilder
+    private var updateButton: some View {
+        if updater.installing {
+            ProgressView().controlSize(.small).help("Installing the update…")
+        } else if let release = updater.available {
+            Button { updater.offer(release) } label: {
+                Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
+            }
+            .buttonStyle(.borderless)
+            .help("Shellter \(release.version) is available")
+            .focusable(false)
+        }
     }
 
     /// Projects whose last tab closed. A click opens their tabs again.
