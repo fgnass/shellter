@@ -104,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         store.selected?.clearAttention()
+        GitStatusStore.shared.refreshAll()   // files may have changed in other apps
     }
 
     // MARK: Actions

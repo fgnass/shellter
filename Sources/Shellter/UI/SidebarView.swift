@@ -185,6 +185,8 @@ struct SidebarView: View {
                             .padding(.horizontal, 6)
                             .padding(.vertical, 5)
                         Spacer(minLength: 0)
+                        GitBadge(trees: [section.id])
+                            .padding(.trailing, 22)
                     }
                     .padding(.leading, 6)
                     .contentShape(Rectangle())
@@ -289,7 +291,11 @@ struct SidebarView: View {
     private func rows(of group: SessionGroup) -> some View {
         ForEach(group.sections) { section in
             if group.hasStation(section), let label = section.label {
-                WorktreeLabelView(label: label)
+                HStack {
+                    WorktreeLabelView(label: label)
+                    Spacer(minLength: 0)
+                    GitBadge(trees: [section.id])
+                }
                     .padding(.horizontal, 9)
                     .padding(.top, 6)
                     .padding(.bottom, 2)
@@ -567,6 +573,7 @@ private struct GroupHeader: View {
                     .help(label.help)
             }
             Spacer(minLength: 0)
+            GitBadge(trees: collapsed ? group.sections.map(\.id) : Array(group.sections.prefix(1).map(\.id)))
             if collapsed {
                 CollapsedSummary(sessions: group.sessions)
             }
@@ -588,6 +595,39 @@ private struct GroupHeader: View {
         )
         .onHover { hovered = $0 }
         .help(collapsed ? "\(group.id)\nClick to show the tabs" : group.id)
+    }
+}
+
+/// What is not committed (±files) or not pushed (↑commits) in the working trees `trees`.
+/// Neutral and small: a reminder, not a call for attention. The tooltip lists the files.
+private struct GitBadge: View {
+    let trees: [String]
+    @ObservedObject private var git = GitStatusStore.shared
+
+    var body: some View {
+        if let status = git.total(trees), !status.isClean {
+            HStack(spacing: 4) {
+                if !status.changed.isEmpty { Text("±\(status.changed.count)") }
+                if let ahead = status.ahead, ahead > 0 { Text("↑\(ahead)") }
+            }
+            .font(.system(size: 10, weight: .medium))
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .help(help(status))
+        }
+    }
+
+    private func help(_ s: GitStatus) -> String {
+        var lines: [String] = []
+        if let ahead = s.ahead, ahead > 0 {
+            lines.append(ahead == 1 ? "1 commit not pushed" : "\(ahead) commits not pushed")
+        }
+        if !s.changed.isEmpty {
+            lines.append(s.changed.count == 1 ? "1 uncommitted change:" : "\(s.changed.count) uncommitted changes:")
+            lines += s.changed.prefix(15)
+            if s.changed.count > 15 { lines.append("…and \(s.changed.count - 15) more") }
+        }
+        return lines.joined(separator: "\n")
     }
 }
 

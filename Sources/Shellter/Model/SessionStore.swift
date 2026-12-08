@@ -137,6 +137,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         if Zmx.isAvailable { Zmx.killOrphans(keeping: Set(sessions.compactMap(\.zmxSession))) }
         pollTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.poll() }
         poll()
+        GitStatusStore.shared.start { [weak self] in self?.sessions.compactMap { $0.git?.worktree } ?? [] }
     }
 
     // MARK: Tabs
@@ -455,8 +456,14 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         s.clearAttention()
         s.dismissEndedProgramStatus()
         Notifier.shared.remove(tab: s.id)
+        refreshGit(s)
         onShow?(s)
         scheduleSave()
+    }
+
+    /// Reads the Git status of the working tree of `s` again: its files may have changed.
+    private func refreshGit(_ s: Session) {
+        if let tree = s.git?.worktree { GitStatusStore.shared.refresh(tree) }
     }
 
     /// A macOS notification for `s` (only while Shellter is in the background).
@@ -522,12 +529,13 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             s.setProgress(active)
             // A program that ends its progress report works no more, even when it did not
             // also send OSC 7501 done (e.g. Claude Code after an interrupt).
-            if !active { s.endProgramWork() }
+            if !active { s.endProgramWork(); refreshGit(s) }
             if !active && !isVisible(s) { s.requestAttention() }
         case .programStatus(let id, let status):
             s.setProgramStatus(id: id, status)
             // Finished while the user looked elsewhere: the bell, as for OSC 9;4.
             if status?.state == .done && !isVisible(s) { s.requestAttention() }
+            if status?.state == .done || status?.state == .failed { refreshGit(s) }
             if let status, let body = Self.notificationText(status) {
                 notify(s, title: s.title, body: body)
             }
@@ -536,6 +544,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             if s.zmxSession != nil { close(s, force: true) }
         case .commandFinished:
             s.programDidEnd()
+            refreshGit(s)
         case .openURL(let link):
             // Ghostty sends this while it holds the lock of the terminal: reading the screen
             // now (for a path broken onto the next line) would wait for that lock forever.

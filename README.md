@@ -12,6 +12,8 @@ A macOS terminal with vertical tabs, grouped by project. Built on libghostty.
   protocol): `working`, `done`, `blocked` (for permission, a question or a login)
   and `error`. A blocked or failed tab keeps its symbol until the program reports
   something else or ends. The message of the report is the symbol's tooltip.
+- Project headers and worktree stations show uncommitted changes (`±3`) and
+  commits that are not pushed (`↑2`). The tooltip lists the files.
 - A click on a project header collapses the project. The header then shows the
   number of its tabs and the most urgent status. ⌘J still finds its tabs.
 - While Shellter is in the background, macOS shows a notification when a tab
@@ -91,7 +93,8 @@ Settings (⌘,) has a font list and a theme list with a live preview.
   preferred light/dark themes when `window.autoDetectColorScheme` is on).
 - Window: the sidebar uses the terminal background color (or the translucent
   macOS sidebar material). Background opacity and blur make the window
-  see-through, like Terminal.app (`background-opacity`, `background-blur`).
+  see-through, like Ghostty (`background-opacity`, `background-blur`). Dark
+  glass also darkens what is behind the window.
 
 ## Configuration
 
