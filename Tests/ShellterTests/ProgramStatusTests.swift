@@ -35,4 +35,16 @@ final class ProgramStatusTests: XCTestCase {
         r.apply(id: "sub", ProgramStatus(state: .working, message: "parent"))
         XCTAssertEqual(r.summary?.message, "root")
     }
+
+    func testRemoveWorkingKeepsTheOtherStates() {
+        var r = ProgramStatusRecords()
+        r.apply(id: "", ProgramStatus(state: .working))
+        r.apply(id: "helper", ProgramStatus(state: .blocked, kind: .question))
+        r.removeWorking()
+        XCTAssertEqual(r.summary?.state, .blocked)
+        r.apply(id: "helper", nil)
+        r.apply(id: "", ProgramStatus(state: .working))
+        r.removeWorking()
+        XCTAssertTrue(r.isEmpty)
+    }
 }

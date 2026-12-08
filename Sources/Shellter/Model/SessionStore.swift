@@ -468,6 +468,9 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             if !isVisible(s) { s.requestAttention() }
         case .progress(let active):
             s.setProgress(active)
+            // A program that ends its progress report works no more, even when it did not
+            // also send OSC 7501 done (e.g. Claude Code after an interrupt).
+            if !active { s.endProgramWork() }
             if !active && !isVisible(s) { s.requestAttention() }
         case .programStatus(let id, let status):
             s.setProgramStatus(id: id, status)
@@ -732,3 +735,4 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         collapsed = Set(state.collapsed ?? [])
     }
 }
+

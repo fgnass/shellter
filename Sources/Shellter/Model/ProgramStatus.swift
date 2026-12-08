@@ -35,6 +35,9 @@ struct ProgramStatusRecords: Equatable {
 
     mutating func removeAll() { records = [:] }
 
+    /// Removes the records that say `working`; blocked, failed and done stay.
+    mutating func removeWorking() { records = records.filter { $0.value.state != .working } }
+
     /// The record that matters most for the tab: blocked, then failed, then working.
     /// Among records of the same state, the program itself ("") first.
     var summary: ProgramStatus? {

@@ -171,6 +171,13 @@ final class Session: ObservableObject, Identifiable {
         recompute()
     }
 
+    /// The program stopped working: records that say `working` go, the others stay.
+    func endProgramWork() {
+        let before = programStatus
+        programStatus.removeWorking()
+        if programStatus != before { recompute() }
+    }
+
     /// The program ended (the shell shows its prompt again): its records go too.
     func clearProgramStatus() {
         guard !programStatus.isEmpty else { return }
