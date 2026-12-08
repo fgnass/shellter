@@ -57,6 +57,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
     @Published var selectedID: UUID? {
         didSet { if oldValue != selectedID { selectionDidChange() } }
     }
+    /// Projects (group roots) whose tabs the sidebar hides. Only the header shows.
+    @Published private(set) var collapsed: Set<String> = []
 
     /// Called when the selected terminal must be shown.
     var onShow: ((Session) -> Void)?
@@ -101,6 +103,22 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
 
     /// Tabs in the order the sidebar shows them.
     var orderedSessions: [Session] { groups.flatMap(\.sessions) }
+
+    // MARK: Collapsed projects
+
+    func isCollapsed(_ root: String) -> Bool { collapsed.contains(root) }
+
+    func setCollapsed(_ root: String, _ on: Bool) {
+        guard on != collapsed.contains(root) else { return }
+        if on { collapsed.insert(root) } else { collapsed.remove(root) }
+        scheduleSave()
+    }
+
+    /// Collapses all projects except `root`, and expands `root`.
+    func collapseOthers(than root: String) {
+        collapsed = Set(groups.map(\.id)).subtracting([root])
+        scheduleSave()
+    }
 
     // MARK: Lifecycle
 
@@ -247,6 +265,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
     /// Closes all tabs of a project (a repository with all its worktrees).
     func close(project root: String) {
         closeAll(where: { $0.groupRoot == root }, kind: "project")
+        if !sessions.contains(where: { $0.groupRoot == root }) { collapsed.remove(root) }
     }
 
     /// Closes all tabs of one working tree of a project.
@@ -372,15 +391,29 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         scheduleSave()
     }
 
+    /// Next or previous tab. Tabs of collapsed projects are skipped (unless all are collapsed).
     func selectRelative(_ delta: Int) {
-        let list = orderedSessions
+        let ordered = orderedSessions
+        let visible = ordered.filter { !collapsed.contains($0.groupRoot) }
+        let list = visible.isEmpty ? ordered : visible
         guard !list.isEmpty else { return }
-        let i = list.firstIndex { $0.id == selectedID } ?? 0
-        selectedID = list[(i + delta + list.count) % list.count].id
+        if let i = list.firstIndex(where: { $0.id == selectedID }) {
+            selectedID = list[(i + delta + list.count) % list.count].id
+            return
+        }
+        // The selected tab is in a collapsed project: continue from its place.
+        let place = Dictionary(uniqueKeysWithValues: ordered.enumerated().map { ($1.id, $0) })
+        let pos = selectedID.flatMap { place[$0] } ?? -1
+        let next = delta > 0 ? list.first { place[$0.id]! > pos } ?? list.first
+                             : list.last { place[$0.id]! < pos } ?? list.last
+        selectedID = next?.id
     }
 
+    /// Tab n as the sidebar shows it: tabs of collapsed projects do not count.
     func selectIndex(_ i: Int) {
-        let list = orderedSessions
+        let ordered = orderedSessions
+        let visible = ordered.filter { !collapsed.contains($0.groupRoot) }
+        let list = visible.isEmpty ? ordered : visible
         guard !list.isEmpty else { return }
         selectedID = list[min(max(i, 0), list.count - 1)].id
     }
@@ -397,6 +430,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
 
     private func selectionDidChange() {
         guard let s = selected else { return }
+        // A tab that is selected (⌘J, a new tab, a click on a hint) shows in the sidebar.
+        if collapsed.contains(s.groupRoot) { collapsed.remove(s.groupRoot) }
         s.lastActivity = Date()
         s.clearAttention()
         onShow?(s)
@@ -639,6 +674,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         var sessions: [Session.Saved]
         var selected: UUID?
         var recent: [RecentProject]?
+        var collapsed: [String]?
     }
 
     private static var stateURL: URL {
@@ -657,7 +693,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
 
     func save() {
         let state = State(sessions: sessions.map(\.saved), selected: selectedID,
-                          recent: recentProjects)
+                          recent: recentProjects, collapsed: collapsed.sorted())
         if let data = try? JSONEncoder().encode(state) {
             try? data.write(to: Self.stateURL, options: .atomic)
         }
@@ -688,5 +724,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             add(s)
         }
         selectedID = sessions.contains { $0.id == state.selected } ? state.selected : sessions.first?.id
+        // After the selection: selecting a tab expands its project.
+        collapsed = Set(state.collapsed ?? [])
     }
 }

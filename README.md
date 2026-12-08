@@ -8,6 +8,8 @@ A macOS terminal with vertical tabs, grouped by project. Built on libghostty.
 - Status per tab: a spinner while a program works (OSC 9;4 progress, or an
   animated spinner in the title), a bell when it wants input (BEL, OSC 9/777
   notification, or work finished while the tab was not visible).
+- A click on a project header collapses the project. The header then shows the
+  agents of its tabs and the most urgent status. ⌘J still finds its tabs.
 - Tabs and their directories persist across restarts.
 - Processes survive a restart of Shellter: each tab runs in a
   [zmx](https://github.com/neurosnap/zmx) session. When Shellter starts again,
@@ -76,8 +78,8 @@ Config files, in load order (later files win):
 | Keys | Action |
 |---|---|
 | ⌘T / ⌘W | New tab (same directory) / close tab |
-| ⌘1 … ⌘8, ⌘9 | Select tab n / last tab |
-| ⌃Tab, ⌃⇧Tab, ⌘⌥↓, ⌘⌥↑ | Next / previous tab |
+| ⌘1 … ⌘8, ⌘9 | Select tab n / last tab (tabs of collapsed projects do not count) |
+| ⌃Tab, ⌃⇧Tab, ⌘⌥↓, ⌘⌥↑ | Next / previous tab (skips collapsed projects) |
 | ⌘J | Next tab that needs input |
 | ⌃⌘S | Toggle sidebar |
 | ⌘, | Settings |

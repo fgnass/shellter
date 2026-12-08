@@ -120,7 +120,7 @@ struct SidebarView: View {
                 case .cards:
                     VStack(alignment: .leading, spacing: 1) {
                         header(of: group)
-                        rows(of: group)
+                        if !store.isCollapsed(group.id) { rows(of: group) }
                     }
                     .padding(.horizontal, 3)
                     .padding(.bottom, 3)
@@ -155,10 +155,11 @@ struct SidebarView: View {
     /// of the main working tree.
     private func lineGroup(_ group: SessionGroup) -> some View {
         let color = Color(nsColor: group.color(dark: colorScheme == .dark))
-        let windows = store.windows(of: group)
+        let collapsed = store.isCollapsed(group.id)
+        let windows = collapsed ? [] : store.windows(of: group)
         return VStack(alignment: .leading, spacing: 0) {
             header(of: group, onLine: true)
-            ForEach(group.sections) { section in
+            ForEach(collapsed ? [] : group.sections) { section in
                 let station = group.hasStation(section)
                 if station, let label = section.label {
                     HStack(spacing: 2) {
@@ -308,6 +309,7 @@ struct SidebarView: View {
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
             hiddenWaiting.setFrame($0, for: s.id)
         }
+        .onDisappear { hiddenWaiting.removeFrame(for: s.id) }
         .onTapGesture { store.select(s) }
         .contextMenu { menu(for: s) }
         // Drag a tab onto another tab of the same project to reorder.
@@ -318,17 +320,42 @@ struct SidebarView: View {
         } isTargeted: { setZone("tab:\(s.id)", root: s.groupRoot, $0) }
     }
 
+    /// A click on a project header collapses or expands the project.
     /// Drag a project header onto another project to reorder the projects.
     private func header(of group: SessionGroup, onLine: Bool = false) -> some View {
-        GroupHeader(group: group, onLine: onLine)
+        let collapsed = store.isCollapsed(group.id)
+        let selected = collapsed && group.sessions.contains { $0.id == store.selectedID }
+        return GroupHeader(group: group, onLine: onLine, collapsed: collapsed, selected: selected)
             .contextMenu { colorMenu(for: group) }
             .contentShape(Rectangle())
+            .onTapGesture { toggle(group) }
+            // The tabs of a collapsed project are at the place of its header (for the hints).
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                hiddenWaiting.setHeaderFrame($0, for: group.id)
+            }
             .draggable(startDrag(SidebarDragItem(group: group.id)))
+    }
+
+    private func toggle(_ group: SessionGroup) {
+        withAnimation(.easeOut(duration: 0.15)) {
+            store.setCollapsed(group.id, !store.isCollapsed(group.id))
+        }
     }
 
     @ViewBuilder
     private func colorMenu(for group: SessionGroup) -> some View {
         let current = projectColors.hex(for: group.id)
+        if store.isCollapsed(group.id) {
+            Button("Expand Project", systemImage: "chevron.down") { toggle(group) }
+        } else {
+            Button("Collapse Project", systemImage: "chevron.right") { toggle(group) }
+        }
+        if store.groups.count > 1 {
+            Button("Collapse Other Projects", systemImage: "rectangle.compress.vertical") {
+                withAnimation(.easeOut(duration: 0.15)) { store.collapseOthers(than: group.id) }
+            }
+        }
+        Divider()
         Menu("Project Color", systemImage: "paintpalette") {
             Toggle("Automatic", isOn: Binding(
                 get: { current == nil },
@@ -503,26 +530,76 @@ private struct GroupHeader: View {
     let group: SessionGroup
     /// The project line starts below the icon.
     var onLine = false
+    /// Only the header shows. It sums up the tabs: their icons and the most urgent status.
+    var collapsed = false
+    /// The selected tab is in this collapsed project.
+    var selected = false
+    @State private var hovered = false
 
     var body: some View {
         HStack(spacing: 7) {
             ProjectIcon(image: group.icon, name: group.name, key: group.id, size: 20)
-                .lineStop(onLine)
+                .lineStop(onLine && !collapsed)
             Text(group.name)
                 .font(.system(size: 12, weight: .semibold))
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .layoutPriority(1)
-            if let label = group.headerLabel {
+            if let label = group.headerLabel, !collapsed {
                 WorktreeLabelView(label: label, small: true)
                     .help(label.help)
             }
+            Spacer(minLength: 0)
+            if collapsed {
+                CollapsedSummary(sessions: group.sessions)
+            }
+            Image(systemName: "chevron.right")
+                .font(.system(size: 9, weight: .bold))
+                .rotationEffect(.degrees(collapsed ? 0 : 90))
+                .opacity(hovered ? 1 : 0)
+                .frame(width: 10)
         }
         .padding(.horizontal, 6)
         .padding(.top, 8)
-        .padding(.bottom, 4)
+        .padding(.bottom, collapsed ? 8 : 4)
         .foregroundStyle(.secondary)
-        .help(group.id)
+        .background(
+            RoundedRectangle(cornerRadius: 7)
+                .fill(Color.primary.opacity(selected ? 0.11 : 0))
+                .padding(.top, 4)
+                .padding(.bottom, collapsed ? 4 : 0)
+        )
+        .onHover { hovered = $0 }
+        .help(collapsed ? "\(group.id)\nClick to show the tabs" : group.id)
+    }
+}
+
+/// The tabs of a collapsed project in its header: an icon for each agent or dev server,
+/// and the most urgent status of all tabs.
+private struct CollapsedSummary: View {
+    let sessions: [Session]
+
+    private static let maxIcons = 5
+
+    var body: some View {
+        let marked = sessions.filter { $0.agent != nil || $0.serverIcon != nil }
+        HStack(spacing: 3) {
+            ForEach(marked.prefix(Self.maxIcons)) { s in
+                TabIcon(session: s, size: 12, width: 12)
+            }
+            if marked.count > Self.maxIcons {
+                Text("+\(marked.count - Self.maxIcons)")
+                    .font(.system(size: 10, weight: .medium))
+                    .monospacedDigit()
+            }
+            StatusBadge(state: state)
+        }
+    }
+
+    private var state: ActivityState {
+        if sessions.contains(where: { $0.activity == .needsInput }) { return .needsInput }
+        if sessions.contains(where: { $0.activity == .working }) { return .working }
+        return .idle
     }
 }
 
@@ -758,6 +835,7 @@ struct ContrastIcon: View {
 private struct TabIcon: View {
     @ObservedObject var session: Session
     let size: CGFloat
+    var width: CGFloat = 20
 
     var body: some View {
         Group {
@@ -773,7 +851,7 @@ private struct TabIcon: View {
                     .help("Shell")
             }
         }
-        .frame(width: 20)
+        .frame(width: width)
     }
 }
 
@@ -928,6 +1006,8 @@ final class HiddenWaitingTabs: ObservableObject {
 
     @Published private(set) var hidden = Hidden()
     private var frames: [UUID: CGRect] = [:]
+    /// Project headers by group root: the place of the tabs of a collapsed project.
+    private var headers: [String: CGRect] = [:]
     private var viewport = CGRect.infinite
     private weak var store: SessionStore?
     private var subscription: AnyCancellable?
@@ -943,6 +1023,8 @@ final class HiddenWaitingTabs: ObservableObject {
     }
 
     func setFrame(_ frame: CGRect, for id: UUID) { frames[id] = frame; update() }
+    func removeFrame(for id: UUID) { frames[id] = nil; update() }
+    func setHeaderFrame(_ frame: CGRect, for root: String) { headers[root] = frame; update() }
     func setViewport(_ frame: CGRect) { viewport = frame; update() }
 
     private func update() {
@@ -952,14 +1034,16 @@ final class HiddenWaitingTabs: ObservableObject {
         // (its safe area insets lie outside of it).
         let top = viewport.minY, bottom = viewport.maxY
         var h = Hidden()
+        var place = frames
+        for s in store.sessions where store.isCollapsed(s.groupRoot) { place[s.id] = headers[s.groupRoot] }
         for s in store.sessions where s.activity == .needsInput {
-            guard let f = frames[s.id] else { continue }
+            guard let f = place[s.id] else { continue }
             if f.midY < top {
                 h.aboveCount += 1
-                if h.above.flatMap({ frames[$0] }).map({ f.midY > $0.midY }) ?? true { h.above = s.id }
+                if h.above.flatMap({ place[$0] }).map({ f.midY > $0.midY }) ?? true { h.above = s.id }
             } else if f.midY > bottom {
                 h.belowCount += 1
-                if h.below.flatMap({ frames[$0] }).map({ f.midY < $0.midY }) ?? true { h.below = s.id }
+                if h.below.flatMap({ place[$0] }).map({ f.midY < $0.midY }) ?? true { h.below = s.id }
             }
         }
         if h != hidden { hidden = h }
