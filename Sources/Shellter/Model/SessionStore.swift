@@ -392,8 +392,10 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
     }
 
     /// Next or previous tab. Tabs of collapsed projects are skipped (unless all are collapsed).
-    func selectRelative(_ delta: Int) {
-        let ordered = orderedSessions
+    /// The next or previous tab in the sidebar; with `agentsOnly`, the next tab with a
+    /// coding agent. Tabs of collapsed projects do not count, unless all are collapsed.
+    func selectRelative(_ delta: Int, agentsOnly: Bool = false) {
+        let ordered = orderedSessions.filter { !agentsOnly || $0.agent != nil }
         let visible = ordered.filter { !collapsed.contains($0.groupRoot) }
         let list = visible.isEmpty ? ordered : visible
         guard !list.isEmpty else { return }
@@ -401,8 +403,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             selectedID = list[(i + delta + list.count) % list.count].id
             return
         }
-        // The selected tab is in a collapsed project: continue from its place.
-        let place = Dictionary(uniqueKeysWithValues: ordered.enumerated().map { ($1.id, $0) })
+        // The selected tab is in a collapsed project or has no agent: continue from its place.
+        let place = Dictionary(uniqueKeysWithValues: orderedSessions.enumerated().map { ($1.id, $0) })
         let pos = selectedID.flatMap { place[$0] } ?? -1
         let next = delta > 0 ? list.first { place[$0.id]! > pos } ?? list.first
                              : list.last { place[$0.id]! < pos } ?? list.last

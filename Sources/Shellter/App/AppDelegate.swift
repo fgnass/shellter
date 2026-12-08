@@ -110,6 +110,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func reopenProject(_ sender: Any?) { if !store.reopenLastProject() { NSSound.beep() } }
     @objc func nextTab(_ sender: Any?) { store.selectRelative(1) }
     @objc func previousTab(_ sender: Any?) { store.selectRelative(-1) }
+    @objc func nextAgentTab(_ sender: Any?) { store.selectRelative(1, agentsOnly: true) }
+    @objc func previousAgentTab(_ sender: Any?) { store.selectRelative(-1, agentsOnly: true) }
     @objc func nextNeedingInput(_ sender: Any?) { store.selectNextNeedingInput() }
     @objc func showActivity(_ sender: Any?) { activityPanel.toggle(over: windowController?.window) }
     @objc func previousPrompt(_ sender: Any?) { store.selected?.view?.performBinding("jump_to_prompt:-1") }
@@ -193,6 +195,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                  [.command, .option], target: self),
             item("Previous Tab", #selector(previousTab(_:)), String(UnicodeScalar(NSUpArrowFunctionKey)!),
                  [.command, .option], target: self),
+            item("Next Agent Tab", #selector(nextAgentTab(_:)), String(UnicodeScalar(NSDownArrowFunctionKey)!),
+                 [.command, .shift], target: self),
+            item("Previous Agent Tab", #selector(previousAgentTab(_:)), String(UnicodeScalar(NSUpArrowFunctionKey)!),
+                 [.command, .shift], target: self),
             item("Next Tab Needing Input", #selector(nextNeedingInput(_:)), "j", target: self),
             item("Show Activity", #selector(showActivity(_:)), "j", [.command, .shift], target: self),
             .separator(),
