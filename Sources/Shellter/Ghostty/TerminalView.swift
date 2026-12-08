@@ -268,6 +268,7 @@ final class TerminalView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        mouseDownPoint = event.locationInWindow
         if !focused { window?.makeFirstResponder(self) }
         guard let surface else { return }
         ghostty_surface_mouse_button(surface, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_LEFT, Self.mods(event.modifierFlags))
@@ -277,6 +278,41 @@ final class TerminalView: NSView {
         guard let surface else { return }
         ghostty_surface_mouse_button(surface, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_LEFT, Self.mods(event.modifierFlags))
         ghostty_surface_mouse_pressure(surface, 0, 0)
+        // ⌘-click on a path with spaces, which is no link for Ghostty.
+        let down = mouseDownPoint
+        mouseDownPoint = nil
+        guard let down, event.clickCount == 1, event.modifierFlags.contains(.command),
+              hypot(event.locationInWindow.x - down.x, event.locationInWindow.y - down.y) < 4,
+              hoveredLink == nil, !ghostty_surface_has_selection(surface) else { return }
+        spacedPathCache = nil
+        if let url = spacedPathUnderMouse() {
+            if Self.canQuickLook(url) { quickLook(url) } else { NSWorkspace.shared.open(url) }
+        }
+    }
+
+    // MARK: Paths with spaces
+
+    private var mouseDownPoint: NSPoint?
+    private var spacedPathCache: (word: String, url: URL?)?
+    private var showsPathCursor = false
+
+    /// A file path with spaces under the mouse. Ghostty finds links with a pattern, which
+    /// cannot tell where a name with spaces ends; Shellter asks the file system instead.
+    func spacedPathUnderMouse() -> URL? {
+        guard hoveredLink == nil, let word = wordUnderMouse(), !word.isEmpty else { return nil }
+        if let cache = spacedPathCache, cache.word == word { return cache.url }
+        let url = eventHandler?.terminal(self, spacedPathAround: word)
+        spacedPathCache = (word, url)
+        return url
+    }
+
+    /// With ⌘ down, the pointing hand over such a path, as Ghostty shows it over links.
+    private func updatePathCursor(_ flags: NSEvent.ModifierFlags) {
+        let show = flags.contains(.command) && NSEvent.pressedMouseButtons == 0
+            && !inWindowDragArea && spacedPathUnderMouse() != nil
+        guard show != showsPathCursor else { return }
+        showsPathCursor = show
+        (show ? NSCursor.pointingHand : mouseCursor).set()
     }
 
     override func rightMouseDown(with event: NSEvent) {
@@ -313,6 +349,7 @@ final class TerminalView: NSView {
     override func mouseMoved(with event: NSEvent) {
         sendMousePos(event)
         updateCursor(event)
+        if event.modifierFlags.contains(.command) || showsPathCursor { updatePathCursor(event.modifierFlags) }
     }
     override func mouseDragged(with event: NSEvent) { sendMousePos(event) }
     override func rightMouseDragged(with event: NSEvent) { sendMousePos(event) }
@@ -521,6 +558,7 @@ final class TerminalView: NSView {
     }
 
     override func flagsChanged(with event: NSEvent) {
+        updatePathCursor(event.modifierFlags)
         let mod: UInt32
         switch event.keyCode {
         case 0x39: mod = GHOSTTY_MODS_CAPS.rawValue
@@ -698,6 +736,8 @@ final class TerminalView: NSView {
     override func menu(for event: NSEvent) -> NSMenu? {
         let menu = NSMenu()
         if let link = hoveredLink, let url = eventHandler?.terminal(self, urlForLink: link) {
+            addLinkItems(for: url, to: menu)
+        } else if let url = spacedPathUnderMouse() {
             addLinkItems(for: url, to: menu)
         }
         let hasSelection = surface.map { ghostty_surface_has_selection($0) } ?? false

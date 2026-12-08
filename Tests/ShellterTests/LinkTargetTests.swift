@@ -75,4 +75,23 @@ final class LinkTargetTests: XCTestCase {
         XCTAssertEqual(click("~/code/tool"), "/Users/me/code/tool")
         XCTAssertEqual(click("OUT=/var/cache/build-tool-and-more"), "/var/cache/build-tool-and-more/f3a1c9e2/output")
     }
+
+    func testPathWithSpacesAroundTheClickedWord() {
+        let file = "/work/app/plans/Quarterly Garden Plan.key"
+        let exists: (String) -> Bool = { $0 == file || $0 == "/work/app/plans" }
+        let lines = ["The file is plans/Quarterly Garden Plan.key. The old one is gone."]
+        for word in ["plans/Quarterly", "Garden", "Plan.key."] {
+            XCTAssertEqual(LinkTarget.spacedPath(around: word, in: lines, cwd: "/work/app",
+                                                 home: "/Users/me", exists: exists)?.path, file, word)
+        }
+        XCTAssertNil(LinkTarget.spacedPath(around: "old", in: lines, cwd: "/work/app",
+                                           home: "/Users/me", exists: exists))
+    }
+
+    func testAbsolutePathWithSpaces() {
+        let file = "/Users/me/Notes/Trip to Lisbon.md"
+        let lines = ["Saved to \"/Users/me/Notes/Trip to Lisbon.md\"."]
+        XCTAssertEqual(LinkTarget.spacedPath(around: "Lisbon.md", in: lines, cwd: "/work",
+                                             home: "/Users/me", exists: { $0 == file })?.path, file)
+    }
 }

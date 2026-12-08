@@ -498,6 +498,11 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         return LinkTarget.resolve(link, word: view.wordUnderMouse(), cwd: cwd, lines: view.visibleLines())
     }
 
+    func terminal(_ view: TerminalView, spacedPathAround word: String) -> URL? {
+        let cwd = session(for: view)?.cwd ?? FileManager.default.homeDirectoryForCurrentUser.path
+        return LinkTarget.spacedPath(around: word, in: view.visibleLines(), cwd: cwd)
+    }
+
     func terminal(_ view: TerminalView, didEmit event: TerminalEvent) {
         guard let s = session(for: view) else { return }
         switch event {

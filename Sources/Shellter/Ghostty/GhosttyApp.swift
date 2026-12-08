@@ -36,6 +36,8 @@ protocol TerminalEventHandler: AnyObject {
     /// What a link in the terminal opens: a URL, or a file (also when its path is broken onto
     /// the next line).
     func terminal(_ view: TerminalView, urlForLink link: String) -> URL?
+    /// A file path with spaces around the word `word`, where the terminal sees no link.
+    func terminal(_ view: TerminalView, spacedPathAround word: String) -> URL?
     /// The path to insert for a tab or project dragged from the sidebar into a terminal.
     func terminal(_ view: TerminalView, pathForSidebarItem data: Data) -> URL?
 }

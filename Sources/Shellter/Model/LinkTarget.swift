@@ -52,6 +52,44 @@ enum LinkTarget {
         return existing(link) ?? plain
     }
 
+    /// A file path with spaces around `word`, for a click where the terminal found no link:
+    /// "strategy/Marketing Plan.pptx" is no link for the terminal, as a pattern cannot tell
+    /// where a name with spaces ends. So runs of the words around `word` on its line are
+    /// tried, without punctuation around them, and the longest one that exists wins.
+    static func spacedPath(around word: String, in lines: [String], cwd: String,
+                           home: String = FileManager.default.homeDirectoryForCurrentUser.path,
+                           exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> URL? {
+        let word = word.trimmingCharacters(in: .whitespaces)
+        guard !word.isEmpty else { return nil }
+        let reach = 8   // words to each side
+        var best: URL?
+        for line in lines where line.contains(word) {
+            // The words of the line, as ranges.
+            var words: [Range<String.Index>] = []
+            var i = line.startIndex
+            while i < line.endIndex {
+                guard !line[i].isWhitespace else { i = line.index(after: i); continue }
+                let start = i
+                while i < line.endIndex, !line[i].isWhitespace { i = line.index(after: i) }
+                words.append(start..<i)
+            }
+            for (k, w) in words.enumerated() where line[w].contains(word) || word.contains(line[w]) {
+                for a in max(0, k - reach)...k {
+                    for b in k...min(words.count - 1, k + reach) {
+                        let run = String(line[words[a].lowerBound..<words[b].upperBound])
+                        for form in trimmedForms(run) {
+                            guard let url = url(for: form, cwd: cwd, home: home, exists: exists),
+                                  url.isFileURL, exists(url.path), url.path != cwd,
+                                  url.path.count > (best?.path.count ?? 0) else { continue }
+                            best = url
+                        }
+                    }
+                }
+            }
+        }
+        return best
+    }
+
     /// `link` with the parts of a path on the lines before and after it, all combinations.
     static func wrappedForms(of link: String, in lines: [String]) -> [String] {
         var forms: [String] = [link]
