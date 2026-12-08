@@ -26,6 +26,22 @@ final class ProjectColorTests: XCTestCase {
         XCTAssertLessThanOrEqual(ProjectColor.luminance(ProjectColor.legible(orange, onDark: false)), 0.28)
     }
 
+    func testDarkRedStaysRedNotPink() {
+        let red = NSColor(srgbRed: 0.75, green: 0.0, blue: 0.08, alpha: 1)
+        let result = ProjectColor.legible(red, onDark: true).usingColorSpace(.sRGB)!
+        XCTAssertGreaterThanOrEqual(ProjectColor.luminance(result), 0.24)
+        XCTAssertEqual(OKLCH.from(result).h, OKLCH.from(red).h, accuracy: 0.05, "same hue")
+        XCTAssertGreaterThan(result.saturationComponent, 0.6, "not washed out to pink")
+    }
+
+    func testOKLCHRoundTrip() {
+        let c = NSColor(srgbRed: 0.2, green: 0.4, blue: 0.7, alpha: 1)
+        let (l, ch, h) = OKLCH.from(c)
+        let back = OKLCH.color(l: l, c: ch, h: h).usingColorSpace(.sRGB)!
+        XCTAssertEqual(back.redComponent, 0.2, accuracy: 0.002)
+        XCTAssertEqual(back.blueComponent, 0.7, accuracy: 0.002)
+    }
+
     func testLegibleColorsStayUnchanged() {
         let orange = NSColor(srgbRed: 0.97, green: 0.68, blue: 0.33, alpha: 1)
         let result = ProjectColor.legible(orange, onDark: true).usingColorSpace(.sRGB)!
