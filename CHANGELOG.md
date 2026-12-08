@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.5.0](https://github.com/fgnass/shellter/compare/v0.4.0...v0.5.0) (2026-12-08)
+
+
+### Features
+
+* ⇧⌘↓/⇧⌘↑ go to the next or previous tab with a coding agent, skipping collapsed projects like ⌘⌥↓/⌘⌥↑ ([426398e](https://github.com/fgnass/shellter/commit/426398e41a5b2e9c763ebdf538169d98e46bd7bd))
+* ⌃Tab switches tabs like ⌘Tab switches apps: a short press goes back to the last used tab, holding ⌃ steps further back with a list of the recent tabs; ⌘⌥↓/⌘⌥↑ keep the sidebar order ([2b29047](https://github.com/fgnass/shellter/commit/2b29047fd9f7eb93aff865ebda4e8a755fca47b2))
+* ⌘-click opens a file path with spaces (e.g. "plans/Garden Plan.key"), which Ghostty's link pattern does not find; Shellter tries the words around the click and takes the longest path that exists, shows the pointing hand over it and offers the link menu ([931a2a2](https://github.com/fgnass/shellter/commit/931a2a255ba3d9dc38f4c2c238ab68496647f536))
+* Glass setting for a transparent terminal: Clear shows the windows behind blurred, Dark uses the HUD material of macOS, which also darkens them, so a light window behind does not make a dark theme light ([7e87c60](https://github.com/fgnass/shellter/commit/7e87c601bcf8881db4cef1abb63ebc9e9663518a))
+* macOS notifications when a tab waits, fails or is done while Shellter is in the background (a click opens the tab); ⇧⌘J lists all tabs that wait, failed or work, the most urgent first; ⌘↑/⌘↓ jump between prompts, also in the View menu ([1bbd1c3](https://github.com/fgnass/shellter/commit/1bbd1c3579aca732f86963879112b585d4dbb9a0))
+* only the project of the selected tab shows its Git status, and git status runs only for its working trees ([db1b42e](https://github.com/fgnass/shellter/commit/db1b42eb76751051947ab699a55005b0a570924d))
+* project headers and worktree stations show uncommitted changes (±n) and unpushed commits (↑n), per working tree; git status runs without locks after commands and agent turns, on tab selection and every 30 seconds ([eb4eb40](https://github.com/fgnass/shellter/commit/eb4eb407ec32bab7ee4719b3fe348f3f4ea14604))
+* the activity list and the tab switcher are Liquid Glass panels on macOS 26, like the app switcher; older systems keep the theme background ([6f8ee7c](https://github.com/fgnass/shellter/commit/6f8ee7c1a9238ea3b4688edc57a98809cae1afb9))
+
+
+### Bug Fixes
+
+* a collapsed project header shows no Git status, and the Git status never wraps onto more lines ([5d6e6e4](https://github.com/fgnass/shellter/commit/5d6e6e47e687c43386cee1c90eb2d9a588e21fbd))
+* a transparent terminal shows the desktop through the theme color, blurred with background-blur as in Ghostty, instead of the gray macOS sidebar material, which made dark themes light; the Window settings get a Blur slider ([1b2e8ef](https://github.com/fgnass/shellter/commit/1b2e8efafa6d3f4fc54cd1159603c41dd97c3bda))
+* done and error reports outlive the program, as the program status protocol says: after the shell prompt returns, only working and blocked records go; a failed build keeps its symbol until you select the tab or type in it ([8b158ba](https://github.com/fgnass/shellter/commit/8b158ba21c5f631e2f6006d66b3b036b3239cae7))
+* the activity list and the tab switcher show the project icon of each tab and have the background color of the terminal theme, like the sidebar ([b182ae5](https://github.com/fgnass/shellter/commit/b182ae59f8c0b5a1ea3df48b773659a68ac9ee1d))
+* the Git status sits right after the project name and the worktree label ([6cc561f](https://github.com/fgnass/shellter/commit/6cc561fb703fb1568d896b71f30c4a1e5fdd06a4))
+* the sidebar lines and icons keep the hue and saturation of the project icon: a color that is too dark for the sidebar gets lighter in OKLCH instead of mixed with white, so red stays red and does not turn pink ([d9aa68f](https://github.com/fgnass/shellter/commit/d9aa68f5c1d383279f4cc37a511c261de4fa62c9))
+* the spinner of a tab stops when the program ends its progress report (OSC 9;4), also when it did not send OSC 7501 done; Claude Code reports both since Shellter answers its OSC 7501 query ([a135fab](https://github.com/fgnass/shellter/commit/a135fab69c074e040f3f7dbe4b0b6c9d90062d5c))
+* the tab count of a collapsed project sits right after its name, and the Git status is red (changes) and green (commits to push), so the two do not look alike ([efb22b8](https://github.com/fgnass/shellter/commit/efb22b88fb41c2d03a2ce6eff6d40e69b3253c1a))
+
 ## [0.4.0](https://github.com/fgnass/shellter/compare/v0.3.0...v0.4.0) (2026-12-08)
 
 
