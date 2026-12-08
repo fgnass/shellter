@@ -182,11 +182,11 @@ struct SidebarView: View {
                     HStack(spacing: 2) {
                         StationMarker(kind: label.kind, color: color)
                         WorktreeLabelView(label: label, symbol: false)
-                            .padding(.horizontal, 6)
+                            .padding(.leading, 6)
                             .padding(.vertical, 5)
-                        Spacer(minLength: 0)
                         GitBadge(trees: [section.id], shown: isCurrent(group))
-                            .padding(.trailing, 22)
+                            .padding(.leading, 5)
+                        Spacer(minLength: 0)
                     }
                     .padding(.leading, 6)
                     .contentShape(Rectangle())
@@ -291,10 +291,10 @@ struct SidebarView: View {
     private func rows(of group: SessionGroup) -> some View {
         ForEach(group.sections) { section in
             if group.hasStation(section), let label = section.label {
-                HStack {
+                HStack(spacing: 7) {
                     WorktreeLabelView(label: label)
-                    Spacer(minLength: 0)
                     GitBadge(trees: [section.id], shown: isCurrent(group))
+                    Spacer(minLength: 0)
                 }
                     .padding(.horizontal, 9)
                     .padding(.top, 6)
@@ -582,12 +582,12 @@ private struct GroupHeader: View {
             }
             if collapsed {
                 TabCount(count: group.sessions.count)
+            } else if let first = group.sections.first {
+                GitBadge(trees: [first.id], shown: current)
             }
             Spacer(minLength: 0)
             if collapsed {
                 StatusBadge(state: group.sessions.map(\.activity).max { $0.urgency < $1.urgency } ?? .idle)
-            } else if let first = group.sections.first {
-                GitBadge(trees: [first.id], shown: current)
             }
             Image(systemName: "chevron.right")
                 .font(.system(size: 9, weight: .bold))
