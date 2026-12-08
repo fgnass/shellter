@@ -185,7 +185,7 @@ struct SidebarView: View {
                             .padding(.horizontal, 6)
                             .padding(.vertical, 5)
                         Spacer(minLength: 0)
-                        GitBadge(trees: [section.id])
+                        GitBadge(trees: [section.id], shown: isCurrent(group))
                             .padding(.trailing, 22)
                     }
                     .padding(.leading, 6)
@@ -294,7 +294,7 @@ struct SidebarView: View {
                 HStack {
                     WorktreeLabelView(label: label)
                     Spacer(minLength: 0)
-                    GitBadge(trees: [section.id])
+                    GitBadge(trees: [section.id], shown: isCurrent(group))
                 }
                     .padding(.horizontal, 9)
                     .padding(.top, 6)
@@ -348,7 +348,8 @@ struct SidebarView: View {
     private func header(of group: SessionGroup, onLine: Bool = false) -> some View {
         let collapsed = store.isCollapsed(group.id)
         let selected = collapsed && group.sessions.contains { $0.id == store.selectedID }
-        return GroupHeader(group: group, onLine: onLine, collapsed: collapsed, selected: selected)
+        return GroupHeader(group: group, onLine: onLine, collapsed: collapsed, selected: selected,
+                           current: isCurrent(group))
             .contextMenu { colorMenu(for: group) }
             .contentShape(Rectangle())
             .onTapGesture { toggle(group) }
@@ -357,6 +358,11 @@ struct SidebarView: View {
                 hiddenWaiting.setHeaderFrame($0, for: group.id)
             }
             .draggable(startDrag(SidebarDragItem(group: group.id)))
+    }
+
+    /// The project of the selected tab: only it shows its Git status.
+    private func isCurrent(_ group: SessionGroup) -> Bool {
+        group.sessions.contains { $0.id == store.selectedID }
     }
 
     private func toggle(_ group: SessionGroup) {
@@ -557,6 +563,8 @@ private struct GroupHeader: View {
     var collapsed = false
     /// The selected tab is in this collapsed project.
     var selected = false
+    /// The selected tab is in this project.
+    var current = false
     @State private var hovered = false
 
     var body: some View {
@@ -579,7 +587,7 @@ private struct GroupHeader: View {
             if collapsed {
                 StatusBadge(state: group.sessions.map(\.activity).max { $0.urgency < $1.urgency } ?? .idle)
             } else if let first = group.sections.first {
-                GitBadge(trees: [first.id])
+                GitBadge(trees: [first.id], shown: current)
             }
             Image(systemName: "chevron.right")
                 .font(.system(size: 9, weight: .bold))
@@ -606,10 +614,12 @@ private struct GroupHeader: View {
 /// Red for changes, green for commits to push, small. The tooltip lists the files.
 private struct GitBadge: View {
     let trees: [String]
+    /// Only the project of the selected tab shows it.
+    var shown = true
     @ObservedObject private var git = GitStatusStore.shared
 
     var body: some View {
-        if let status = git.total(trees), !status.isClean {
+        if shown, let status = git.total(trees), !status.isClean {
             HStack(spacing: 4) {
                 if !status.changed.isEmpty {
                     Text("±\(status.changed.count)").foregroundStyle(Color.red.opacity(0.85))
