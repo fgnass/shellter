@@ -165,6 +165,7 @@ struct WindowSettingsView: View {
     @ObservedObject private var chrome = WindowChrome.shared
     @ObservedObject private var editors = EditorSettings.shared
     @ObservedObject private var updater = Updater.shared
+    @ObservedObject private var notifier = Notifier.shared
     @State private var axAccess = LinkedWindows.hasAccess
 
     private var opacity: Double { settings.state.backgroundOpacity ?? chrome.opacity }
@@ -212,6 +213,15 @@ struct WindowSettingsView: View {
             }
             .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
                 if axAccess != LinkedWindows.hasAccess { axAccess = LinkedWindows.hasAccess }
+            }
+            Section("Notifications") {
+                Toggle("Show system notifications", isOn: $notifier.enabled)
+                Text("While Shellter is in the background, macOS shows a notification when a "
+                     + "program in a tab waits for you, fails or is done (OSC 7501), or sends a "
+                     + "notification (OSC 9 or 777). A click opens the tab. Sounds and banner "
+                     + "style are in System Settings → Notifications.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
             Section("Editor") {
                 Picker("Open projects in", selection: Binding(

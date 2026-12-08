@@ -435,11 +435,35 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         s.lastActivity = Date()
         s.clearAttention()
         s.dismissEndedProgramStatus()
+        Notifier.shared.remove(tab: s.id)
         onShow?(s)
         scheduleSave()
     }
 
     /// True when the user can see this tab right now.
+    /// A macOS notification for `s` (only while Shellter is in the background).
+    private func notify(_ s: Session, title: String, body: String) {
+        let project = groups.first { g in g.sessions.contains { $0 === s } }?.name ?? ""
+        Notifier.shared.post(tab: s.id, title: title, subtitle: project, body: body)
+    }
+
+    /// The text of a notification for an OSC 7501 report, or nil for states that do not need you.
+    static func notificationText(_ status: ProgramStatus) -> String? {
+        if let m = status.message, !m.isEmpty, status.state != .working, status.state != .idle { return m }
+        switch status.state {
+        case .blocked:
+            switch status.kind {
+            case .permission: return "Waits for your approval"
+            case .question: return "Has a question for you"
+            case .auth: return "Waits for you to log in"
+            case nil: return "Waits for you"
+            }
+        case .failed: return "Failed"
+        case .done: return "Done"
+        case .working, .idle: return nil
+        }
+    }
+
     func isVisible(_ s: Session) -> Bool {
         s.id == selectedID && NSApp.isActive && (s.view?.window?.isKeyWindow ?? false)
     }
@@ -465,8 +489,11 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             let path = p.hasPrefix("file://") ? (URL(string: p)?.path ?? p) : p
             s.setCwd(path)
             scheduleSave()
-        case .bell, .notification:
+        case .bell:
             if !isVisible(s) { s.requestAttention() }
+        case .notification(let title, let body):
+            if !isVisible(s) { s.requestAttention() }
+            notify(s, title: title.isEmpty ? s.title : title, body: body)
         case .progress(let active):
             s.setProgress(active)
             // A program that ends its progress report works no more, even when it did not
@@ -477,6 +504,9 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             s.setProgramStatus(id: id, status)
             // Finished while the user looked elsewhere: the bell, as for OSC 9;4.
             if status?.state == .done && !isVisible(s) { s.requestAttention() }
+            if let status, let body = Self.notificationText(status) {
+                notify(s, title: s.title, body: body)
+            }
         case .childExited:
             // The zmx session ended (e.g. `exit` in the shell): close the tab, as without zmx.
             if s.zmxSession != nil { close(s, force: true) }

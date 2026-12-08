@@ -4,6 +4,7 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store = SessionStore()
     private var windowController: MainWindowController?
+    private lazy var activityPanel = ActivityPanel(store: store)
     private var termSource: DispatchSourceSignal?
 
     static func main() {
@@ -25,6 +26,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let wc = MainWindowController(store: store)
         windowController = wc
         store.onEmpty = { NSApp.terminate(nil) }
+        Notifier.shared.onOpen = { [weak self] id in
+            guard let self, let s = self.store.sessions.first(where: { $0.id == id }) else { return }
+            self.store.select(s)
+            self.windowController?.window?.makeKeyAndOrderFront(nil)
+        }
+        Notifier.shared.start()
         store.start()
         handleTerminationSignal()
         Updater.shared.start()
@@ -34,6 +41,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if UserDefaults.standard.bool(forKey: "ShellterShowSettings") {
             // Test hook. Opened a bit later, so it can be profiled apart from the launch.
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { SettingsWindowController.open() }
+        }
+        if UserDefaults.standard.bool(forKey: "ShellterShowActivity") {
+            // Test hook, as above.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                self?.activityPanel.show(over: self?.windowController?.window)
+            }
         }
     }
 
@@ -98,6 +111,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func nextTab(_ sender: Any?) { store.selectRelative(1) }
     @objc func previousTab(_ sender: Any?) { store.selectRelative(-1) }
     @objc func nextNeedingInput(_ sender: Any?) { store.selectNextNeedingInput() }
+    @objc func showActivity(_ sender: Any?) { activityPanel.toggle(over: windowController?.window) }
+    @objc func previousPrompt(_ sender: Any?) { store.selected?.view?.performBinding("jump_to_prompt:-1") }
+    @objc func nextPrompt(_ sender: Any?) { store.selected?.view?.performBinding("jump_to_prompt:1") }
     @objc func selectTabByTag(_ sender: NSMenuItem) { store.selectIndex(sender.tag) }
     @objc func toggleSidebar(_ sender: Any?) { windowController?.toggleSidebar(sender) }
     @objc func toggleCompact(_ sender: Any?) { windowController?.toggleCompact(sender) }
@@ -161,6 +177,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         submenu("View", [
             item("Toggle Sidebar", #selector(toggleSidebar(_:)), "s", [.command, .control], target: self),
             item("Compact Mode", #selector(toggleCompact(_:)), "k", [.command, .shift], target: self),
+            .separator(),
+            item("Jump to Previous Prompt", #selector(previousPrompt(_:)),
+                 String(UnicodeScalar(NSUpArrowFunctionKey)!), target: self),
+            item("Jump to Next Prompt", #selector(nextPrompt(_:)),
+                 String(UnicodeScalar(NSDownArrowFunctionKey)!), target: self),
         ])
 
         var windowItems: [NSMenuItem] = [
@@ -173,6 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Previous Tab", #selector(previousTab(_:)), String(UnicodeScalar(NSUpArrowFunctionKey)!),
                  [.command, .option], target: self),
             item("Next Tab Needing Input", #selector(nextNeedingInput(_:)), "j", target: self),
+            item("Show Activity", #selector(showActivity(_:)), "j", [.command, .shift], target: self),
             .separator(),
         ]
         for n in 1...9 {
