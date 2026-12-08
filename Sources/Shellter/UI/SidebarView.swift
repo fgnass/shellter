@@ -599,9 +599,12 @@ private struct CollapsedSummary: View {
     var body: some View {
         HStack(spacing: 4) {
             Text("\(sessions.count)")
-                .font(.system(size: 10, weight: .medium))
+                .font(.system(size: 10, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
+                .frame(minWidth: 18, minHeight: 16)
+                .background(Capsule().fill(.primary.opacity(0.1)))
                 .help(sessions.count == 1 ? "1 tab" : "\(sessions.count) tabs")
             StatusBadge(state: state)
         }
