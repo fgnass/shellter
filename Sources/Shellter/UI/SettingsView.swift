@@ -169,6 +169,7 @@ struct WindowSettingsView: View {
     @State private var axAccess = LinkedWindows.hasAccess
 
     private var opacity: Double { settings.state.backgroundOpacity ?? chrome.opacity }
+    private var blur: Double { Double(settings.state.backgroundBlur ?? chrome.blur) }
 
     var body: some View {
         Form {
@@ -256,9 +257,20 @@ struct WindowSettingsView: View {
                             .frame(width: 44, alignment: .trailing)
                     }
                 }
-                Text("Below opacity 100 %, the terminal gets the frosted material of the macOS "
-                     + "sidebar, tinted with the theme background. Lower opacity: more material, "
-                     + "less theme color.")
+                LabeledContent("Blur") {
+                    HStack {
+                        Slider(value: Binding(
+                            get: { blur },
+                            set: { settings.state.backgroundBlur = Int($0.rounded()) }
+                        ), in: 0...40)
+                        Text("\(Int(blur))")
+                            .monospacedDigit()
+                            .frame(width: 44, alignment: .trailing)
+                    }
+                }
+                .disabled(opacity >= 1)
+                Text("Below opacity 100 %, the desktop and the windows behind Shellter show "
+                     + "through the theme background, blurred by the given radius.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

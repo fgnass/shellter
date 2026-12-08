@@ -8,6 +8,7 @@ final class WindowChrome: ObservableObject {
 
     @Published private(set) var background: NSColor = .windowBackgroundColor
     @Published private(set) var opacity: Double = 1
+    @Published private(set) var blur = 0
     @Published private(set) var isDark = true
     @Published private(set) var sidebarStyle: AppearanceSettings.SidebarStyle = .terminal
 
@@ -31,6 +32,7 @@ final class WindowChrome: ObservableObject {
         // Assign only changed values: every assignment re-renders the sidebar.
         if background != bg { background = bg }
         if opacity != app.backgroundOpacity { opacity = app.backgroundOpacity }
+        if blur != app.backgroundBlur { blur = app.backgroundBlur }
         let dark = Self.luminance(bg) < 0.5
         if isDark != dark { isDark = dark }
     }
@@ -44,10 +46,10 @@ final class WindowChrome: ObservableObject {
         return 0.2126 * rgb.redComponent + 0.7152 * rgb.greenComponent + 0.0722 * rgb.blueComponent
     }
 
-    /// The macOS sidebar material behind the whole window. A transparent terminal shows it
-    /// tinted with the theme background, so it looks the same with every sidebar style.
-    /// The macOS sidebar style needs it also for an opaque terminal.
-    var showsMaterial: Bool { sidebarStyle == .system || opacity < 1 }
+    /// The macOS sidebar material behind the whole window, for the macOS sidebar style only.
+    /// A transparent terminal otherwise shows the desktop through the theme color, blurred
+    /// by the window server as in Ghostty: the material is gray and makes a dark theme light.
+    var showsMaterial: Bool { sidebarStyle == .system }
 
     /// The floating glass sidebar of macOS 26. It gets its own material, so the window
     /// needs none.
@@ -63,8 +65,21 @@ final class WindowChrome: ObservableObject {
         let color = transparent ? NSColor.white.withAlphaComponent(0.001) : background
         if window.isOpaque == transparent { window.isOpaque = !transparent }
         if window.backgroundColor != color { window.backgroundColor = color }
+        let radius = transparent && !showsMaterial ? Int32(blur) : 0
+        if appliedBlur[window.windowNumber] != radius {
+            appliedBlur[window.windowNumber] = radius
+            _ = CGSSetWindowBackgroundBlurRadius(CGSDefaultConnectionForThread(), window.windowNumber, radius)
+        }
     }
+
+    private var appliedBlur: [Int: Int32] = [:]
 }
+
+// Private window server calls, as Ghostty uses them for `background-blur`.
+@_silgen_name("CGSSetWindowBackgroundBlurRadius")
+private func CGSSetWindowBackgroundBlurRadius(_ connection: UnsafeMutableRawPointer, _ window: Int, _ radius: Int32) -> Int32
+@_silgen_name("CGSDefaultConnectionForThread")
+private func CGSDefaultConnectionForThread() -> UnsafeMutableRawPointer
 
 /// The sidebar background: the terminal color, or the translucent macOS sidebar material.
 struct SidebarBackground: View {
