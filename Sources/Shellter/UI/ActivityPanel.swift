@@ -35,6 +35,7 @@ final class ActivityPanel: NSObject, NSWindowDelegate {
         p.isOpaque = false
         p.backgroundColor = .clear
         p.hasShadow = true
+        p.appearance = window.effectiveAppearance   // dark with a dark theme, as the window
         p.level = .floating
         p.delegate = self
         let host = NSHostingView(rootView: view)
@@ -154,7 +155,7 @@ struct ActivityList: View {
         }
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .background(PanelBackground())
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.12)))
         .focusable()
         .focusEffectDisabled()
@@ -183,7 +184,7 @@ struct ActivityList: View {
     }
 }
 
-/// A tab in a panel list: agent icon, title, project and message, status symbol.
+/// A tab in a panel list: project icon, title, project and message, status symbol.
 struct PanelTabRow: View {
     @ObservedObject var session: Session
     let project: String
@@ -193,16 +194,7 @@ struct PanelTabRow: View {
     var body: some View {
         let message = session.programStatus.summary?.message
         HStack(spacing: 10) {
-            Group {
-                if let agent = session.agent {
-                    AgentIcon(agent: agent, size: 18)
-                } else {
-                    Image(systemName: "terminal")
-                        .font(.system(size: 14))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: 20)
+            ProjectIcon(image: session.dirIcon, name: project, key: session.groupRoot, size: 22)
             VStack(alignment: .leading, spacing: 1) {
                 Text(session.title)
                     .font(.system(size: 13))
@@ -219,5 +211,15 @@ struct PanelTabRow: View {
         .frame(height: PanelTabRow.height)
         .background(RoundedRectangle(cornerRadius: 7)
             .fill(highlighted ? Color.primary.opacity(0.1) : .clear))
+    }
+}
+
+/// The background of the panels: the background color of the terminal theme, as the
+/// sidebar has it, so the panel looks like part of the window.
+struct PanelBackground: View {
+    @ObservedObject private var chrome = WindowChrome.shared
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 12).fill(Color(nsColor: chrome.background))
     }
 }
