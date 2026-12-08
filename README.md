@@ -109,7 +109,8 @@ Config files, in load order (later files win):
 |---|---|
 | ⌘T / ⌘W | New tab (same directory) / close tab |
 | ⌘1 … ⌘8, ⌘9 | Select tab n / last tab (tabs of collapsed projects do not count) |
-| ⌃Tab, ⌃⇧Tab, ⌘⌥↓, ⌘⌥↑ | Next / previous tab (skips collapsed projects) |
+| ⌃Tab | Back to the last used tab. Hold ⌃ and press Tab again to go further back (⇧ goes forward); a list shows the tabs, releasing ⌃ selects one |
+| ⌘⌥↓, ⌘⌥↑ | Next / previous tab in the sidebar (skips collapsed projects) |
 | ⇧⌘↓, ⇧⌘↑ | Next / previous tab with a coding agent (skips collapsed projects) |
 | ⌘J | Next tab that needs input |
 | ⇧⌘J | Activity: all tabs that wait, failed or work, the most urgent first |

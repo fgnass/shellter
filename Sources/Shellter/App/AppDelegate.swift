@@ -5,6 +5,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store = SessionStore()
     private var windowController: MainWindowController?
     private lazy var activityPanel = ActivityPanel(store: store)
+    private lazy var switcher = TabSwitcher(store: store)
+    private var keyMonitor: Any?
     private var termSource: DispatchSourceSignal?
 
     static func main() {
@@ -32,6 +34,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.windowController?.window?.makeKeyAndOrderFront(nil)
         }
         Notifier.shared.start()
+        // ⌃Tab goes to the switcher before the menu and Ghostty's own ctrl+tab binding see it.
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
+            guard let self, let window = self.windowController?.window, event.window === window else {
+                return event
+            }
+            return self.switcher.handle(event, in: window) ? nil : event
+        }
         store.start()
         handleTerminationSignal()
         Updater.shared.start()
@@ -89,6 +98,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.save()
     }
 
+    func applicationDidResignActive(_ notification: Notification) {
+        switcher.cancel()
+    }
+
     func applicationDidBecomeActive(_ notification: Notification) {
         store.selected?.clearAttention()
     }
@@ -110,6 +123,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func reopenProject(_ sender: Any?) { if !store.reopenLastProject() { NSSound.beep() } }
     @objc func nextTab(_ sender: Any?) { store.selectRelative(1) }
     @objc func previousTab(_ sender: Any?) { store.selectRelative(-1) }
+    @objc func recentTab(_ sender: Any?) {
+        let list = store.recentSessions
+        if list.count > 1 { store.select(list[1]) }
+    }
     @objc func nextAgentTab(_ sender: Any?) { store.selectRelative(1, agentsOnly: true) }
     @objc func previousAgentTab(_ sender: Any?) { store.selectRelative(-1, agentsOnly: true) }
     @objc func nextNeedingInput(_ sender: Any?) { store.selectNextNeedingInput() }
@@ -189,8 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var windowItems: [NSMenuItem] = [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
             .separator(),
-            item("Next Tab", #selector(nextTab(_:)), "\t", [.control], target: self),
-            item("Previous Tab", #selector(previousTab(_:)), "\t", [.control, .shift], target: self),
+            item("Last Used Tab", #selector(recentTab(_:)), "\t", [.control], target: self),
             item("Next Tab", #selector(nextTab(_:)), String(UnicodeScalar(NSDownArrowFunctionKey)!),
                  [.command, .option], target: self),
             item("Previous Tab", #selector(previousTab(_:)), String(UnicodeScalar(NSUpArrowFunctionKey)!),

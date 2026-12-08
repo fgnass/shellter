@@ -109,7 +109,7 @@ final class ActivityModel: ObservableObject {
 }
 
 struct ActivityList: View {
-    static let rowHeight: CGFloat = 44
+    static var rowHeight: CGFloat { PanelTabRow.height }
     static let headerHeight: CGFloat = 30
     static let maxRows = 8
 
@@ -136,7 +136,7 @@ struct ActivityList: View {
                     ScrollView {
                         VStack(spacing: 0) {
                             ForEach(model.items) { item in
-                                ActivityRow(session: item.session, project: item.project,
+                                PanelTabRow(session: item.session, project: item.project,
                                             highlighted: item.id == current)
                                     .id(item.id)
                                     .contentShape(Rectangle())
@@ -183,10 +183,12 @@ struct ActivityList: View {
     }
 }
 
-private struct ActivityRow: View {
+/// A tab in a panel list: agent icon, title, project and message, status symbol.
+struct PanelTabRow: View {
     @ObservedObject var session: Session
     let project: String
     let highlighted: Bool
+    static let height: CGFloat = 44
 
     var body: some View {
         let message = session.programStatus.summary?.message
@@ -214,7 +216,7 @@ private struct ActivityRow: View {
             StatusBadge(state: session.activity, message: message)
         }
         .padding(.horizontal, 8)
-        .frame(height: ActivityList.rowHeight)
+        .frame(height: PanelTabRow.height)
         .background(RoundedRectangle(cornerRadius: 7)
             .fill(highlighted ? Color.primary.opacity(0.1) : .clear))
     }

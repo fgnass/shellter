@@ -59,6 +59,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
     }
     /// Projects (group roots) whose tabs the sidebar hides. Only the header shows.
     @Published private(set) var collapsed: Set<String> = []
+    /// Tab IDs, the last selected first (for ⌃Tab).
+    private var recency: [UUID] = []
 
     /// Called when the selected terminal must be shown.
     var onShow: ((Session) -> Void)?
@@ -411,6 +413,19 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         selectedID = next?.id
     }
 
+    /// All tabs, the last selected first; tabs never selected follow in sidebar order.
+    var recentSessions: [Session] {
+        let byID = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0) })
+        let recent = recency.compactMap { byID[$0] }
+        let seen = Set(recent.map(\.id))
+        return recent + orderedSessions.filter { !seen.contains($0.id) }
+    }
+
+    /// The project name of a tab, as the sidebar shows it.
+    func projectName(of s: Session) -> String {
+        groups.first { g in g.sessions.contains { $0 === s } }?.name ?? ""
+    }
+
     /// Tab n as the sidebar shows it: tabs of collapsed projects do not count.
     func selectIndex(_ i: Int) {
         let ordered = orderedSessions
@@ -435,6 +450,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         // A tab that is selected (⌘J, a new tab, a click on a hint) shows in the sidebar.
         if collapsed.contains(s.groupRoot) { collapsed.remove(s.groupRoot) }
         s.lastActivity = Date()
+        recency.removeAll { $0 == s.id }
+        recency.insert(s.id, at: 0)
         s.clearAttention()
         s.dismissEndedProgramStatus()
         Notifier.shared.remove(tab: s.id)
@@ -442,7 +459,6 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         scheduleSave()
     }
 
-    /// True when the user can see this tab right now.
     /// A macOS notification for `s` (only while Shellter is in the background).
     private func notify(_ s: Session, title: String, body: String) {
         let project = groups.first { g in g.sessions.contains { $0 === s } }?.name ?? ""
@@ -466,6 +482,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         }
     }
 
+    /// True when the user can see this tab right now.
     func isVisible(_ s: Session) -> Bool {
         s.id == selectedID && NSApp.isActive && (s.view?.window?.isKeyWindow ?? false)
     }
@@ -717,6 +734,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         var selected: UUID?
         var recent: [RecentProject]?
         var collapsed: [String]?
+        var recency: [UUID]?
     }
 
     private static var stateURL: URL {
@@ -735,7 +753,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
 
     func save() {
         let state = State(sessions: sessions.map(\.saved), selected: selectedID,
-                          recent: recentProjects, collapsed: collapsed.sorted())
+                          recent: recentProjects, collapsed: collapsed.sorted(),
+                          recency: Array(recency.prefix(100)))
         if let data = try? JSONEncoder().encode(state) {
             try? data.write(to: Self.stateURL, options: .atomic)
         }
@@ -768,6 +787,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         selectedID = sessions.contains { $0.id == state.selected } ? state.selected : sessions.first?.id
         // After the selection: selecting a tab expands its project.
         collapsed = Set(state.collapsed ?? [])
+        recency = state.recency ?? []
     }
 }
 
