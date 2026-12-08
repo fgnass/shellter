@@ -8,6 +8,10 @@ A macOS terminal with vertical tabs, grouped by project. Built on libghostty.
 - Status per tab: a spinner while a program works (OSC 9;4 progress, or an
   animated spinner in the title), a bell when it wants input (BEL, OSC 9/777
   notification, or work finished while the tab was not visible).
+- Programs can also report their status with OSC 7501 (the program status
+  protocol): `working`, `done`, `blocked` (for permission, a question or a login)
+  and `error`. A blocked or failed tab keeps its symbol until the program reports
+  something else or ends. The message of the report is the symbol's tooltip.
 - A click on a project header collapses the project. The header then shows the
   agents of its tabs and the most urgent status. ⌘J still finds its tabs.
 - Tabs and their directories persist across restarts.
@@ -49,6 +53,19 @@ git submodule update --init
 ./scripts/restart.sh         # builds, quits the running Debug build, starts it again
 ./scripts/test.sh            # logic tests (agent detection, quoting, reordering, colors)
 ```
+
+### Ghostty
+
+`vendor/ghostty` is a submodule at a commit of upstream Ghostty. Shellter's own
+changes to it are in `patches/ghostty-*.patch`: `build-ghostty.sh` applies them
+for the build and takes them back afterwards. Today there is one: it passes OSC
+7501 reports to the app (libghostty parses them, but its app API drops them).
+
+To update Ghostty: check out the new commit in `vendor/ghostty`, run
+`./scripts/build-ghostty.sh` (it stops if a patch no longer applies), build, test,
+and commit the submodule. To change a patch: apply it in `vendor/ghostty`, edit,
+then `git -C vendor/ghostty diff > patches/<name>.patch` and check out the
+submodule's files again.
 
 ## Fonts and themes
 

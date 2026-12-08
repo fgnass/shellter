@@ -1,0 +1,300 @@
+diff --git a/include/ghostty.h b/include/ghostty.h
+index 439195c75..7bb6c53d2 100644
+--- a/include/ghostty.h
++++ b/include/ghostty.h
+@@ -938,6 +938,38 @@ typedef struct {
+   int8_t progress;
+ } ghostty_action_progress_report_s;
+ 
++// apprt.action.ProgramStatus.State
++typedef enum {
++  GHOSTTY_ACTION_PROGRAM_STATUS_STATE_IDLE,
++  GHOSTTY_ACTION_PROGRAM_STATUS_STATE_WORKING,
++  GHOSTTY_ACTION_PROGRAM_STATUS_STATE_DONE,
++  GHOSTTY_ACTION_PROGRAM_STATUS_STATE_BLOCKED,
++  GHOSTTY_ACTION_PROGRAM_STATUS_STATE_ERROR,
++  GHOSTTY_ACTION_PROGRAM_STATUS_STATE_CLEAR,
++} ghostty_action_program_status_state_e;
++
++// apprt.action.ProgramStatus.Kind
++typedef enum {
++  GHOSTTY_ACTION_PROGRAM_STATUS_KIND_NONE,
++  GHOSTTY_ACTION_PROGRAM_STATUS_KIND_PERMISSION,
++  GHOSTTY_ACTION_PROGRAM_STATUS_KIND_QUESTION,
++  GHOSTTY_ACTION_PROGRAM_STATUS_KIND_AUTH,
++} ghostty_action_program_status_kind_e;
++
++// apprt.action.ProgramStatus.C
++// A report of OSC 7501 (program status protocol). The strings are only
++// valid during the action callback. id is "" for the program itself.
++typedef struct {
++  // A ghostty_action_program_status_state_e.
++  uint8_t state;
++  // A ghostty_action_program_status_kind_e, NONE unless the state is BLOCKED.
++  uint8_t kind;
++  // -1 if no progress was reported, otherwise 0-100.
++  int8_t progress;
++  const char* id;
++  const char* msg;
++} ghostty_action_program_status_s;
++
+ // apprt.action.CommandFinished.C
+ typedef struct {
+   // -1 if no exit code was reported, otherwise 0-255
+@@ -1041,6 +1073,7 @@ typedef enum {
+   GHOSTTY_ACTION_MOVE_TAB_TO_NEW_WINDOW,
+   GHOSTTY_ACTION_RESIZE_WINDOW,
+   GHOSTTY_ACTION_SET_WINDOW_THEME,
++  GHOSTTY_ACTION_PROGRAM_STATUS,
+ } ghostty_action_tag_e;
+ 
+ typedef union {
+@@ -1086,6 +1119,7 @@ typedef union {
+   ghostty_action_readonly_e readonly;
+   ghostty_action_open_config_e open_config;
+   ghostty_action_window_theme_e set_window_theme;
++  ghostty_action_program_status_s program_status;
+ } ghostty_action_u;
+ 
+ typedef struct {
+diff --git a/src/Surface.zig b/src/Surface.zig
+index 696681a3d..a340e6771 100644
+--- a/src/Surface.zig
++++ b/src/Surface.zig
+@@ -1186,6 +1186,22 @@ pub fn handleMessage(self: *Surface, msg: Message) !void {
+             };
+         },
+ 
++        .program_status => |v| {
++            _ = self.rt_app.performAction(
++                .{ .surface = self },
++                .program_status,
++                .{
++                    .state = v.state,
++                    .kind = v.kind,
++                    .progress = v.progress,
++                    .id = std.mem.sliceTo(&v.id, 0),
++                    .msg = std.mem.sliceTo(&v.msg, 0),
++                },
++            ) catch |err| {
++                log.warn("apprt failed to report program status err={}", .{err});
++            };
++        },
++
+         .selection_scroll_tick => |active| {
+             self.selection_scroll_active = active;
+             try self.selectionScrollTick();
+diff --git a/src/apprt/action.zig b/src/apprt/action.zig
+index 0cacc0492..01b44884e 100644
+--- a/src/apprt/action.zig
++++ b/src/apprt/action.zig
+@@ -367,6 +367,9 @@ pub const Action = union(Key) {
+     /// Set the application window theme for this session.
+     set_window_theme: WindowTheme,
+ 
++    /// A program reported its status (OSC 7501, program status protocol).
++    program_status: ProgramStatus,
++
+     /// Sync with: ghostty_action_tag_e
+     pub const Key = enum(c_int) {
+         quit,
+@@ -440,6 +443,7 @@ pub const Action = union(Key) {
+         move_tab_to_new_window,
+         resize_window,
+         set_window_theme,
++        program_status,
+ 
+         test "ghostty.h Action.Key" {
+             try lib.checkGhosttyHEnum(Key, "GHOSTTY_ACTION_");
+@@ -814,6 +818,60 @@ pub const Pwd = struct {
+ };
+ 
+ /// The desktop notification to show.
++/// A report of OSC 7501 (program status protocol), copied out of the
++/// terminal stream. `id` is empty for the program itself.
++pub const ProgramStatus = struct {
++    state: State,
++    kind: Kind = .none,
++    progress: ?u8 = null,
++    id: [:0]const u8 = "",
++    msg: [:0]const u8 = "",
++
++    pub const State = enum(c_int) {
++        idle,
++        working,
++        done,
++        blocked,
++        @"error",
++        clear,
++
++        test "ghostty.h ProgramStatus.State" {
++            try lib.checkGhosttyHEnum(State, "GHOSTTY_ACTION_PROGRAM_STATUS_STATE_");
++        }
++    };
++
++    pub const Kind = enum(c_int) {
++        none,
++        permission,
++        question,
++        auth,
++
++        test "ghostty.h ProgramStatus.Kind" {
++            try lib.checkGhosttyHEnum(Kind, "GHOSTTY_ACTION_PROGRAM_STATUS_KIND_");
++        }
++    };
++
++    // Sync with: ghostty_action_program_status_s
++    // Bytes for the enums keep the action union at its size.
++    pub const C = extern struct {
++        state: u8,
++        kind: u8,
++        progress: i8,
++        id: [*:0]const u8,
++        msg: [*:0]const u8,
++    };
++
++    pub fn cval(self: ProgramStatus) C {
++        return .{
++            .state = @intCast(@intFromEnum(self.state)),
++            .kind = @intCast(@intFromEnum(self.kind)),
++            .progress = if (self.progress) |p| @intCast(@min(p, 100)) else -1,
++            .id = self.id.ptr,
++            .msg = self.msg.ptr,
++        };
++    }
++};
++
+ pub const DesktopNotification = struct {
+     title: [:0]const u8,
+     body: [:0]const u8,
+diff --git a/src/apprt/gtk/class/application.zig b/src/apprt/gtk/class/application.zig
+index 0a953de84..f155810e5 100644
+--- a/src/apprt/gtk/class/application.zig
++++ b/src/apprt/gtk/class/application.zig
+@@ -819,6 +819,7 @@ pub const Application = extern struct {
+             .search_selected => Action.searchSelected(target, value),
+ 
+             // Unimplemented
++            .program_status,
+             .secure_input,
+             .close_all_windows,
+             .float_window,
+diff --git a/src/apprt/surface.zig b/src/apprt/surface.zig
+index 878912dd7..c4969882e 100644
+--- a/src/apprt/surface.zig
++++ b/src/apprt/surface.zig
+@@ -41,7 +41,7 @@ pub const Message = union(enum) {
+ 
+         /// Copy as much of `src` as fits, backing up from a UTF-8 continuation
+         /// byte so valid input is never truncated in the middle of a codepoint.
+-        fn copyUtf8Z(
++        pub fn copyUtf8Z(
+             comptime capacity: usize,
+             dst: *[capacity:0]u8,
+             src: []const u8,
+@@ -57,6 +57,49 @@ pub const Message = union(enum) {
+         }
+     };
+ 
++    /// A fixed-size copy of an OSC 7501 report for the app thread. The
++    /// report's values point into the parser's buffer, so they are copied.
++    /// A longer message is cut at a UTF-8 boundary.
++    pub const ProgramStatus = struct {
++        const Report = terminal.osc.Command.ProgramStatus.Report;
++        const program_status = terminal.osc.program_status;
++
++        state: apprt.action.ProgramStatus.State,
++        kind: apprt.action.ProgramStatus.Kind,
++        progress: ?u8,
++        id: [program_status.max_id_bytes:0]u8,
++        msg: [255:0]u8,
++
++        pub fn init(report: Report) ProgramStatus {
++            var result: ProgramStatus = .{
++                .state = switch (report.state) {
++                    .idle => .idle,
++                    .working => .working,
++                    .done => .done,
++                    .blocked => .blocked,
++                    .@"error" => .@"error",
++                    .clear => .clear,
++                },
++                .kind = if (report.readOption(.kind)) |k| switch (k) {
++                    .permission => .permission,
++                    .question => .question,
++                    .auth => .auth,
++                } else .none,
++                .progress = report.readOption(.progress),
++                .id = undefined,
++                .msg = undefined,
++            };
++            const copy = DesktopNotification.copyUtf8Z;
++            copy(result.id.len, &result.id, report.readOption(.id) orelse "");
++
++            var buf: [program_status.max_msg_bytes]u8 = undefined;
++            var writer: std.Io.Writer = .fixed(&buf);
++            report.writeText(.msg, &writer) catch {};
++            copy(result.msg.len, &result.msg, writer.buffered());
++            return result;
++        }
++    };
++
+     /// Set the title of the surface.
+     /// TODO: we should change this to a "WriteReq" style structure in
+     /// the termio message so that we can more efficiently send strings
+@@ -140,6 +183,9 @@ pub const Message = union(enum) {
+     /// Report the progress of an action using a GUI element
+     progress_report: terminal.osc.Command.ProgressReport,
+ 
++    /// A program reported its status (OSC 7501).
++    program_status: ProgramStatus,
++
+     /// A command has started in the shell, start a timer.
+     start_command,
+ 
+diff --git a/src/termio/stream_handler.zig b/src/termio/stream_handler.zig
+index 6aa36c49b..69e403c29 100644
+--- a/src/termio/stream_handler.zig
++++ b/src/termio/stream_handler.zig
+@@ -359,6 +359,7 @@ pub const StreamHandler = struct {
+             .report_pwd => try self.reportPwd(value.url),
+             .show_desktop_notification => try self.showDesktopNotification(value.title, value.body),
+             .progress_report => self.progressReport(value),
++            .program_status => self.programStatus(value),
+             .start_hyperlink => try self.startHyperlink(value.uri, value.id),
+             .clipboard_contents => try self.clipboardContents(value.kind, value.data),
+             .semantic_prompt => try self.semanticPrompt(value),
+@@ -388,7 +389,6 @@ pub const StreamHandler = struct {
+             .title_pop,
+             .kitty_dnd,
+             .osc_unknown,
+-            .program_status,
+             => {},
+         }
+     }
+@@ -1955,6 +1955,25 @@ pub const StreamHandler = struct {
+     fn progressReport(self: *StreamHandler, report: terminal.osc.Command.ProgressReport) void {
+         self.surfaceMessageWriter(.{ .progress_report = report });
+     }
++
++    fn programStatus(self: *StreamHandler, cmd: terminal.osc.Command.ProgramStatus) void {
++        switch (cmd) {
++            .report => |report| self.surfaceMessageWriter(.{
++                .program_status = .init(report),
++            }),
++
++            // The reply is fixed bytes: `?` and the states and kinds we
++            // accept. The specification never allows sending report
++            // contents back to the program.
++            .query => |terminator| switch (terminator) {
++                inline else => |t| self.messageWriter(.{
++                    .write_stable = "\x1b]7501;" ++
++                        terminal.osc.program_status.query_reply ++
++                        comptime t.string(),
++                }),
++            },
++        }
++    }
+ };
+ 
+ /// Returns the raw (percent-decoded) host of an OSC 7 URI.

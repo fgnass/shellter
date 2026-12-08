@@ -187,7 +187,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         // the background (once, like Terminal.app; it stops when Shellter becomes active).
         s.$activity
             .removeDuplicates()
-            .filter { $0 == .needsInput }
+            .filter { $0.wantsUser }
             .receive(on: DispatchQueue.main)
             .sink { _ in
                 if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
@@ -424,7 +424,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         let start = list.firstIndex { $0.id == selectedID } ?? -1
         for k in 1...max(list.count, 1) {
             let s = list[(start + k + list.count) % list.count]
-            if s.activity == .needsInput { selectedID = s.id; return }
+            if s.activity.wantsUser { selectedID = s.id; return }
         }
     }
 
@@ -469,11 +469,15 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         case .progress(let active):
             s.setProgress(active)
             if !active && !isVisible(s) { s.requestAttention() }
+        case .programStatus(let id, let status):
+            s.setProgramStatus(id: id, status)
+            // Finished while the user looked elsewhere: the bell, as for OSC 9;4.
+            if status?.state == .done && !isVisible(s) { s.requestAttention() }
         case .childExited:
             // The zmx session ended (e.g. `exit` in the shell): close the tab, as without zmx.
             if s.zmxSession != nil { close(s, force: true) }
         case .commandFinished:
-            break
+            s.clearProgramStatus()
         case .openURL(let link):
             // Ghostty sends this while it holds the lock of the terminal: reading the screen
             // now (for a path broken onto the next line) would wait for that lock forever.
@@ -578,7 +582,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
 
     /// The number of tabs with the bell on the Dock icon, or no badge.
     private func updateDockBadge() {
-        let n = sessions.filter { $0.activity == .needsInput }.count
+        let n = sessions.filter { $0.activity.wantsUser }.count
         let label = n > 0 ? String(n) : nil
         if NSApp.dockTile.badgeLabel != label { NSApp.dockTile.badgeLabel = label }
     }

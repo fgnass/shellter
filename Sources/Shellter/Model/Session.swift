@@ -5,6 +5,29 @@ enum ActivityState: Equatable {
     case idle
     case working
     case needsInput
+    /// The program waits for the user (OSC 7501 `blocked`), until it reports otherwise.
+    case blocked(ProgramStatus.Kind?)
+    /// The program failed (OSC 7501 `error`), until it reports otherwise or ends.
+    case failed
+
+    /// The tab wants the user: ⌘J, the Dock badge and the hints count it.
+    var wantsUser: Bool {
+        switch self {
+        case .needsInput, .blocked, .failed: return true
+        case .idle, .working: return false
+        }
+    }
+
+    /// For a summary of several tabs: the most urgent state wins.
+    var urgency: Int {
+        switch self {
+        case .idle: return 0
+        case .working: return 1
+        case .needsInput: return 2
+        case .failed: return 3
+        case .blocked: return 4
+        }
+    }
 }
 
 /// One terminal tab.
@@ -17,6 +40,8 @@ final class Session: ObservableObject, Identifiable {
     /// Repository and branch of the working tree, nil outside of Git.
     @Published private(set) var git: GitCheckout?
     @Published var activity: ActivityState = .idle
+    /// What the programs in the tab report about themselves (OSC 7501).
+    @Published private(set) var programStatus = ProgramStatusRecords()
     /// When the agent or the user last did something in this tab (in memory only).
     /// When more tabs share a window, the window belongs to the tab with the latest activity.
     var lastActivity = Date.distantPast
@@ -140,6 +165,19 @@ final class Session: ObservableObject, Identifiable {
         recompute()
     }
 
+    /// A report from OSC 7501. `nil` clears the record `id` and its children.
+    func setProgramStatus(id: String, _ status: ProgramStatus?) {
+        programStatus.apply(id: id, status)
+        recompute()
+    }
+
+    /// The program ended (the shell shows its prompt again): its records go too.
+    func clearProgramStatus() {
+        guard !programStatus.isEmpty else { return }
+        programStatus.removeAll()
+        recompute()
+    }
+
     func setProgress(_ active: Bool) {
         progressActive = active
         recompute()
@@ -167,7 +205,14 @@ final class Session: ObservableObject, Identifiable {
     @discardableResult
     func recompute() -> Bool {
         let wasWorking = activity == .working
-        let next: ActivityState = isWorking ? .working : (attention ? .needsInput : .idle)
+        let reported = programStatus.summary
+        let next: ActivityState
+        switch reported?.state {
+        case .blocked: next = .blocked(reported?.kind)
+        case .failed: next = .failed
+        case .working: next = .working
+        default: next = isWorking ? .working : (attention ? .needsInput : .idle)
+        }
         if next != activity { activity = next }
         return wasWorking && next != .working
     }

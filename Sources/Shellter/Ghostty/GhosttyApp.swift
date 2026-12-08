@@ -17,6 +17,8 @@ enum TerminalEvent {
     case bell
     case notification(title: String, body: String)
     case progress(active: Bool)
+    /// OSC 7501: a status record of a program. `nil`: clear the record `id` and its children.
+    case programStatus(id: String, ProgramStatus?)
     case commandFinished(exitCode: Int?)
     case childExited
     case newTab
@@ -230,6 +232,8 @@ final class GhosttyApp {
         case GHOSTTY_ACTION_PROGRESS_REPORT:
             let state = action.action.progress_report.state
             event = .progress(active: state != GHOSTTY_PROGRESS_STATE_REMOVE)
+        case GHOSTTY_ACTION_PROGRAM_STATUS:
+            event = Self.programStatusEvent(action.action.program_status)
         case GHOSTTY_ACTION_COMMAND_FINISHED:
             let code = action.action.command_finished.exit_code
             event = .commandFinished(exitCode: code < 0 ? nil : Int(code))
@@ -476,3 +480,32 @@ extension NSPasteboard.PasteboardType {
     }
 }
 
+
+extension GhosttyApp {
+    /// Copies an OSC 7501 report out of the action (its strings live only during the call).
+    static func programStatusEvent(_ r: ghostty_action_program_status_s) -> TerminalEvent {
+        let id = String(cString: r.id)
+        let state: ProgramStatus.State
+        // The C struct has the enums as bytes (it keeps the action union small).
+        switch UInt32(r.state) {
+        case GHOSTTY_ACTION_PROGRAM_STATUS_STATE_WORKING.rawValue: state = .working
+        case GHOSTTY_ACTION_PROGRAM_STATUS_STATE_DONE.rawValue: state = .done
+        case GHOSTTY_ACTION_PROGRAM_STATUS_STATE_BLOCKED.rawValue: state = .blocked
+        case GHOSTTY_ACTION_PROGRAM_STATUS_STATE_ERROR.rawValue: state = .failed
+        case GHOSTTY_ACTION_PROGRAM_STATUS_STATE_CLEAR.rawValue: return .programStatus(id: id, nil)
+        default: state = .idle
+        }
+        let kind: ProgramStatus.Kind?
+        switch UInt32(r.kind) {
+        case GHOSTTY_ACTION_PROGRAM_STATUS_KIND_PERMISSION.rawValue: kind = .permission
+        case GHOSTTY_ACTION_PROGRAM_STATUS_KIND_QUESTION.rawValue: kind = .question
+        case GHOSTTY_ACTION_PROGRAM_STATUS_KIND_AUTH.rawValue: kind = .auth
+        default: kind = nil
+        }
+        let msg = String(cString: r.msg)
+        return .programStatus(id: id, ProgramStatus(
+            state: state, kind: kind,
+            progress: r.progress < 0 ? nil : Int(r.progress),
+            message: msg.isEmpty ? nil : msg))
+    }
+}

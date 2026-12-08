@@ -66,7 +66,7 @@ struct SidebarView: View {
                 Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
             }
             .buttonStyle(.borderless)
-            .help("Shellter \(release.version) is available")
+            .help("Shellter \(release.version.description) is available")
             .focusable(false)
         }
     }
@@ -614,9 +614,7 @@ private struct CollapsedSummary: View {
     }
 
     private var state: ActivityState {
-        if sessions.contains(where: { $0.activity == .needsInput }) { return .needsInput }
-        if sessions.contains(where: { $0.activity == .working }) { return .working }
-        return .idle
+        sessions.map(\.activity).max { $0.urgency < $1.urgency } ?? .idle
     }
 }
 
@@ -688,7 +686,7 @@ private struct TabRow: View {
                 }
             }
             Spacer(minLength: 4)
-            StatusBadge(state: session.activity)
+            StatusBadge(state: session.activity, message: session.programStatus.summary?.message)
         }
         .padding(.vertical, 2)
         .help(session.cwd)
@@ -779,6 +777,8 @@ private struct WindowMarker: View {
 
 struct StatusBadge: View {
     let state: ActivityState
+    /// What the program reports (OSC 7501): the tooltip, instead of the generic text.
+    var message: String? = nil
 
     var body: some View {
         switch state {
@@ -795,7 +795,38 @@ struct StatusBadge: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.orange)
                 .frame(width: 14, height: 14)
-                .help("Needs your input")
+                .help(message ?? "Needs your input")
+        case .blocked(let kind):
+            Image(systemName: Self.symbol(kind))
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.orange)
+                .frame(width: 14, height: 14)
+                .help(message ?? Self.help(kind))
+        case .failed:
+            Image(systemName: "exclamationmark.octagon.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.red)
+                .frame(width: 14, height: 14)
+                .help(message ?? "Failed")
+        }
+    }
+
+    /// What a blocked program needs (OSC 7501 `kind`).
+    private static func symbol(_ kind: ProgramStatus.Kind?) -> String {
+        switch kind {
+        case .permission: return "hand.raised.fill"
+        case .question: return "questionmark.bubble.fill"
+        case .auth: return "key.fill"
+        case nil: return "bell.fill"
+        }
+    }
+
+    private static func help(_ kind: ProgramStatus.Kind?) -> String {
+        switch kind {
+        case .permission: return "Waits for your approval"
+        case .question: return "Has a question for you"
+        case .auth: return "Waits for a login"
+        case nil: return "Waits for you"
         }
     }
 }
@@ -1053,7 +1084,7 @@ final class HiddenWaitingTabs: ObservableObject {
         var h = Hidden()
         var place = frames
         for s in store.sessions where store.isCollapsed(s.groupRoot) { place[s.id] = headers[s.groupRoot] }
-        for s in store.sessions where s.activity == .needsInput {
+        for s in store.sessions where s.activity.wantsUser {
             guard let f = place[s.id] else { continue }
             if f.midY < top {
                 h.aboveCount += 1
