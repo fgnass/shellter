@@ -12,7 +12,7 @@ A macOS terminal with vertical tabs, grouped by project. Built on libghostty.
   protocol): `working`, `done`, `blocked` (for permission, a question or a login)
   and `error`. A blocked or failed tab keeps its symbol until the program reports
   something else or ends. The message of the report is the symbol's tooltip.
-- The project of the selected tab shows uncommitted changes (`±3`) and
+- Each project shows uncommitted changes (`±3`) and
   commits that are not pushed (`↑2`), but not when collapsed. The tooltip
   lists the files.
 - A click on a project header collapses the project. The header then shows the

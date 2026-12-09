@@ -137,11 +137,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         if Zmx.isAvailable { Zmx.killOrphans(keeping: Set(sessions.compactMap(\.zmxSession))) }
         pollTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.poll() }
         poll()
-        // Only the project of the selected tab shows its Git status.
-        GitStatusStore.shared.start { [weak self] in
-            guard let self, let root = self.selected?.groupRoot else { return [] }
-            return self.sessions.filter { $0.groupRoot == root }.compactMap { $0.git?.worktree }
-        }
+        GitStatusStore.shared.start { [weak self] in self?.sessions.compactMap { $0.git?.worktree } ?? [] }
     }
 
     // MARK: Tabs
@@ -460,14 +456,13 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         s.clearAttention()
         s.dismissEndedProgramStatus()
         Notifier.shared.remove(tab: s.id)
-        GitStatusStore.shared.refreshAll()   // the worktrees of the selected project
+        refreshGit(s)
         onShow?(s)
         scheduleSave()
     }
 
     /// Reads the Git status of the working tree of `s` again: its files may have changed.
     private func refreshGit(_ s: Session) {
-        guard s.groupRoot == selected?.groupRoot else { return }
         if let tree = s.git?.worktree { GitStatusStore.shared.refresh(tree) }
     }
 

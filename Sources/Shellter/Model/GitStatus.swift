@@ -34,7 +34,7 @@ struct GitStatus: Equatable {
     }
 }
 
-/// The Git status of the working trees of the current project. `git status` runs in the background
+/// The Git status of the working trees that have tabs. `git status` runs in the background
 /// when something may have changed (a command or an agent turn ended, a tab was selected)
 /// and every 30 seconds for changes from other apps.
 final class GitStatusStore: ObservableObject {
@@ -60,8 +60,9 @@ final class GitStatusStore: ObservableObject {
     }
 
     func refreshAll() {
-        // Statuses of other projects stay: they show at once, until the new one arrives.
-        Set(roots()).forEach(refresh)
+        let roots = Set(roots())
+        for root in statuses.keys where !roots.contains(root) { statuses[root] = nil }
+        roots.forEach(refresh)
     }
 
     /// Runs `git status` for `root`, at most once at a time per working tree.
