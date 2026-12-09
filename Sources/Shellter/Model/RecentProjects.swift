@@ -9,6 +9,8 @@ struct SavedTab: Codable {
     /// The coding agent that ran in the tab and its session, to resume it after a reboot.
     var agent: String?
     var agentSession: String?
+    /// Marked to read later (see Session.readLater).
+    var readLater: Bool?
 }
 
 /// A project whose last tab closed, with the tabs to open again.

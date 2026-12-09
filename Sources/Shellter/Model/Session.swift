@@ -116,6 +116,10 @@ final class Session: ObservableObject, Identifiable {
     /// A title the user gave the tab. It wins over the title from the shell.
     @Published var customTitle: String?
 
+    /// The user marked the tab to read it later (⌘D). Unlike the bell, the mark stays when
+    /// the user looks at the tab: only the user removes it.
+    @Published var readLater = false
+
     var title: String {
         if let customTitle, !customTitle.isEmpty { return customTitle }
         let t = Self.stripSpinner(rawTitle).trimmingCharacters(in: .whitespaces)
@@ -269,6 +273,7 @@ final class Session: ObservableObject, Identifiable {
 
     var saved: Saved {
         Saved(id: id, cwd: cwd, title: rawTitle, customTitle: customTitle,
-              agent: agent?.id, agentSession: agentSession)
+              agent: agent?.id, agentSession: agentSession,
+              readLater: readLater ? true : nil)
     }
 }

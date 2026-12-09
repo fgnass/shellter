@@ -116,6 +116,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func branchSession(_ sender: Any?) {
         guard let s = store.selected, store.branch(s) else { NSSound.beep(); return }
     }
+    @objc func toggleReadLater(_ sender: Any?) {
+        guard let s = store.selected else { NSSound.beep(); return }
+        store.toggleReadLater(s)
+    }
     @objc func find(_ sender: Any?) { store.selected?.view?.startSearch() }
     @objc func findNext(_ sender: Any?) { store.selected?.view?.searchNext() }
     @objc func findPrevious(_ sender: Any?) { store.selected?.view?.searchPrevious() }
@@ -181,6 +185,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .separator(),
             item("New Agent Session", #selector(newAgentSession(_:)), "t", [.command, .option], target: self),
             item("Branch Session", #selector(branchSession(_:)), "d", [.command, .shift], target: self),
+            .separator(),
+            item("Read Later", #selector(toggleReadLater(_:)), "d", target: self),
         ])
 
         submenu("Edit", [
@@ -228,5 +234,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         submenu("Window", windowItems)
         NSApp.windowsMenu = main.items.last?.submenu
         return main
+    }
+}
+
+extension AppDelegate: NSMenuItemValidation {
+    /// "Read Later" shows a check mark when the selected tab has the mark.
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleReadLater(_:)) {
+            item.state = store.selected?.readLater == true ? .on : .off
+            // Not in a panel over the window (activity list, tab switcher): there ⌫ removes a mark.
+            return store.selected != nil && NSApp.keyWindow?.parent == nil
+        }
+        return true
     }
 }

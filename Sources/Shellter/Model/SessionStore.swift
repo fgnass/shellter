@@ -218,9 +218,10 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             s.$agent.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             s.$activity.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             s.$ports.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
-            s.$serverPort.removeDuplicates().map { _ in () }.eraseToAnyPublisher()
+            s.$serverPort.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+            s.$readLater.removeDuplicates().map { _ in () }.eraseToAnyPublisher()
         )
-        .dropFirst(7)
+        .dropFirst(8)
         .receive(on: DispatchQueue.main)
         .sink { [weak self] in self?.objectWillChange.send() }
         .store(in: &bag)
@@ -240,6 +241,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             let s = newTab(cwd: saved.cwd, select: false)
             s.rawTitle = saved.title
             s.customTitle = saved.customTitle
+            s.readLater = saved.readLater ?? false
             if let agent = saved.agent.flatMap { Agent(id: $0) } {
                 s.agent = agent
                 s.agentSession = saved.agentSession
@@ -385,6 +387,12 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         guard let newOrder = Reorder.move(groups.map(\.id), id: { $0 }, item: root, to: target) else { return }
         let byRoot = Dictionary(grouping: sessions, by: \.groupRoot)
         sessions = newOrder.flatMap { byRoot[$0] ?? [] }
+        scheduleSave()
+    }
+
+    /// Marks the tab to read later, or removes the mark.
+    func toggleReadLater(_ s: Session) {
+        s.readLater.toggle()
         scheduleSave()
     }
 
@@ -789,6 +797,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         for saved in state.sessions {
             let s = Session(id: saved.id, cwd: saved.cwd, title: saved.title)
             s.customTitle = saved.customTitle
+            s.readLater = saved.readLater ?? false
             if let agent = saved.agent.flatMap { Agent(id: $0) } {
                 s.agent = agent
                 s.agentSession = saved.agentSession

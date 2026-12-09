@@ -458,6 +458,8 @@ struct SidebarView: View {
     private func menu(for s: Session) -> some View {
         Button("New Tab Here", systemImage: "plus.square") { store.newTab(cwd: s.cwd) }
         Button("Rename Tab…", systemImage: "pencil") { rename(s) }
+        Button(s.readLater ? "Remove from Read Later" : "Read Later",
+               systemImage: s.readLater ? "bookmark.slash" : "bookmark") { store.toggleReadLater(s) }
         if let agent = s.agent {
             Button { store.newAgentSession(next: s) } label: {
                 MenuLabel("New \(agent.name) Session", image: agent.icon, template: true)
@@ -579,6 +581,7 @@ private struct GroupHeader: View {
             }
             Spacer(minLength: 0)
             if collapsed {
+                if group.sessions.contains(where: \.readLater) { ReadLaterMark() }
                 StatusBadge(state: group.sessions.map(\.activity).max { $0.urgency < $1.urgency } ?? .idle)
             }
             Image(systemName: "chevron.right")
@@ -725,6 +728,7 @@ private struct TabRow: View {
                 }
             }
             Spacer(minLength: 4)
+            if session.readLater { ReadLaterMark() }
             StatusBadge(state: session.activity, message: session.programStatus.summary?.message)
         }
         .padding(.vertical, 2)
@@ -811,6 +815,18 @@ private struct WindowMarker: View {
         WindowIcon(link: link, size: 16, tint: color)
             .lineStop()
             .frame(width: 20)
+    }
+}
+
+/// A tab that the user marked to read later (⌘D). Blue, so it does not look like a
+/// status: it is the user's own note, not a request of the program.
+struct ReadLaterMark: View {
+    var body: some View {
+        Image(systemName: "bookmark.fill")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(Color.accentColor)
+            .frame(width: 14, height: 14)
+            .help("Read later (⌘D removes the mark)")
     }
 }
 

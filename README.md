@@ -17,6 +17,10 @@ A macOS terminal with vertical tabs, grouped by project. Built on libghostty.
   lists the files.
 - A click on a project header collapses the project. The header then shows the
   number of its tabs and the most urgent status. ⌘J still finds its tabs.
+- ⌘D marks a tab to read later, for an answer that you want to read when you
+  have time. Unlike the bell, the bookmark stays when you look at the tab, until
+  you press ⌘D again. The activity list (⇧⌘J) shows the marked tabs in its own
+  section; ⌫ or Done removes the mark there.
 - While Shellter is in the background, macOS shows a notification when a tab
   waits for you, fails or is done. A click opens the tab.
 - Shellter knows the coding agents Claude Code, Codex, OpenCode, Pi and
@@ -117,7 +121,8 @@ Config files, in load order (later files win):
 | ⌘⌥↓, ⌘⌥↑ | Next / previous tab in the sidebar (skips collapsed projects) |
 | ⇧⌘↓, ⇧⌘↑ | Next / previous tab with a coding agent (skips collapsed projects) |
 | ⌘J | Next tab that needs input |
-| ⇧⌘J | Activity: all tabs that wait, failed or work, the most urgent first |
+| ⇧⌘J | Activity: all tabs that wait, failed or work, the most urgent first, then the tabs to read later |
+| ⌘D | Mark the tab to read later, or remove the mark |
 | ⌘↑ / ⌘↓ | Jump to the previous / next prompt (shell integration) |
 | ⌃⌘S | Toggle sidebar |
 | ⌘, | Settings |

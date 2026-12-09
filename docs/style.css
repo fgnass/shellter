@@ -133,6 +133,7 @@ h2 { font: 700 clamp(32px, 3.8vw, 48px)/1.08 var(--display); letter-spacing: -0.
 .st-spin, .st-bell { width: 16px; height: 16px; flex: none; align-self: center; }
 .st-spin { color: var(--soft); }
 .st-bell { color: var(--bell); }
+.st-later { width: 15px; height: 15px; flex: none; color: #4c9bff; }
 .st-block { display: flex; gap: 3px; color: var(--bell); }
 .st-block svg { width: 15px; height: 15px; }
 

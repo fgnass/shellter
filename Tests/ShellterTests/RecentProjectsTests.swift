@@ -35,4 +35,14 @@ final class RecentProjectsTests: XCTestCase {
         r.remove("/p/5")
         XCTAssertFalse(r.projects.contains { $0.root == "/p/5" })
     }
+
+    func testReadLaterMarkIsOptionalInSavedTabs() throws {
+        let old = #"{"id":"6F1C2D3E-4A5B-4C6D-8E9F-0A1B2C3D4E5F","cwd":"/p/orchard","title":"zsh"}"#
+        let tab = try JSONDecoder().decode(SavedTab.self, from: Data(old.utf8))
+        XCTAssertNil(tab.readLater)
+        var marked = tab
+        marked.readLater = true
+        let back = try JSONDecoder().decode(SavedTab.self, from: JSONEncoder().encode(marked))
+        XCTAssertEqual(back.readLater, true)
+    }
 }

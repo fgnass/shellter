@@ -3,7 +3,8 @@ import Combine
 import SwiftUI
 
 /// The activity list (⇧⌘J): all tabs that wait for you, failed or work, the most urgent
-/// first, with the message of their program. A panel over the top of the main window.
+/// first, with the message of their program. Below them, the tabs marked to read later.
+/// A panel over the top of the main window.
 final class ActivityPanel: NSObject, NSWindowDelegate {
     private let store: SessionStore
     private var panel: KeyPanel?
@@ -24,9 +25,11 @@ final class ActivityPanel: NSObject, NSWindowDelegate {
         let model = ActivityModel(store: store)
         let view = ActivityList(model: model,
                                 open: { [weak self] s in self?.open(s) },
+                                done: { [weak self] s in self?.store.toggleReadLater(s) },
                                 close: { [weak self] in self?.close() })
         let rows = CGFloat(max(1, min(model.items.count, ActivityList.maxRows)))
-        let size = NSSize(width: 520, height: ActivityList.headerHeight + rows * ActivityList.rowHeight + 12)
+        let headers = CGFloat(max(1, model.sections.count))
+        let size = NSSize(width: 520, height: headers * ActivityList.headerHeight + rows * ActivityList.rowHeight + 12)
         let frame = window.frame
         let origin = NSPoint(x: frame.midX - size.width / 2, y: frame.maxY - 90 - size.height)
 
@@ -76,10 +79,17 @@ private final class KeyPanel: NSPanel {
 
 /// The tabs in the list. Refreshes once a second, as the states change without an event.
 final class ActivityModel: ObservableObject {
+    enum Section: String, CaseIterable {
+        case activity = "Activity"
+        case readLater = "Read Later"
+    }
+
+    /// A tab that is marked and also waits shows in both sections.
     struct Item: Identifiable {
         let session: Session
         let project: String
-        var id: UUID { session.id }
+        let section: Section
+        var id: String { "\(section.rawValue)/\(session.id)" }
     }
 
     @Published private(set) var items: [Item] = []
@@ -93,18 +103,22 @@ final class ActivityModel: ObservableObject {
             .sink { [weak self] _ in self?.refresh() }
     }
 
+    /// The sections that have tabs, in their order.
+    var sections: [Section] { Section.allCases.filter { s in items.contains { $0.section == s } } }
+
     func refresh() {
-        var list: [Item] = []
+        var list: [Item] = [], later: [Item] = []
         for g in store.groups {
-            for s in g.sessions where s.activity != .idle {
-                list.append(Item(session: s, project: g.name))
+            for s in g.sessions {
+                if s.activity != .idle { list.append(Item(session: s, project: g.name, section: .activity)) }
+                if s.readLater { later.append(Item(session: s, project: g.name, section: .readLater)) }
             }
         }
         // Most urgent first; the sidebar order within the same state (the sort is stable).
         let next = list.enumerated().sorted { a, b in
             let ua = a.element.session.activity.urgency, ub = b.element.session.activity.urgency
             return ua != ub ? ua > ub : a.offset < b.offset
-        }.map(\.element)
+        }.map(\.element) + later
         if next.map(\.id) != items.map(\.id) { items = next }
     }
 }
@@ -116,33 +130,28 @@ struct ActivityList: View {
 
     @ObservedObject var model: ActivityModel
     let open: (Session) -> Void
+    /// Removes the read-later mark.
+    let done: (Session) -> Void
     let close: () -> Void
-    @State private var highlighted: UUID?
+    @State private var highlighted: String?
     @FocusState private var focused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Activity")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 14)
-                .frame(height: Self.headerHeight, alignment: .bottom)
-                .padding(.bottom, 4)
             if model.items.isEmpty {
+                header("Activity")
                 Text("No tab waits for you, and no program works.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        VStack(spacing: 0) {
-                            ForEach(model.items) { item in
-                                PanelTabRow(session: item.session, project: item.project,
-                                            highlighted: item.id == current)
-                                    .id(item.id)
-                                    .contentShape(Rectangle())
-                                    .onTapGesture { open(item.session) }
-                                    .onHover { if $0 { highlighted = item.id } }
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(model.sections, id: \.self) { section in
+                                header(section.rawValue)
+                                ForEach(model.items.filter { $0.section == section }) { item in
+                                    row(item)
+                                }
                             }
                         }
                         .padding(.horizontal, 6)
@@ -167,10 +176,38 @@ struct ActivityList: View {
             return .handled
         }
         .onKeyPress(.escape) { close(); return .handled }
+        .onKeyPress(.delete) {
+            if let id = current, let item = model.items.first(where: { $0.id == id }),
+               item.section == .readLater {
+                done(item.session)
+                model.refresh()
+            }
+            return .handled
+        }
+    }
+
+    private func header(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+            .frame(height: Self.headerHeight, alignment: .bottom)
+            .padding(.bottom, 4)
+    }
+
+    private func row(_ item: ActivityModel.Item) -> some View {
+        let later = item.section == .readLater
+        return PanelTabRow(session: item.session, project: item.project,
+                           highlighted: item.id == current, showsReadLater: !later,
+                           done: later ? { done(item.session); model.refresh() } : nil)
+            .id(item.id)
+            .contentShape(Rectangle())
+            .onTapGesture { open(item.session) }
+            .onHover { if $0 { highlighted = item.id } }
     }
 
     /// The highlighted row: the first one until the user moves.
-    private var current: UUID? {
+    private var current: String? {
         if let highlighted, model.items.contains(where: { $0.id == highlighted }) { return highlighted }
         return model.items.first?.id
     }
@@ -188,6 +225,10 @@ struct PanelTabRow: View {
     @ObservedObject var session: Session
     let project: String
     let highlighted: Bool
+    /// The bookmark of a tab marked to read later.
+    var showsReadLater = true
+    /// In the read-later section: a button that removes the mark, on the highlighted row.
+    var done: (() -> Void)? = nil
     static let height: CGFloat = 44
 
     var body: some View {
@@ -204,6 +245,12 @@ struct PanelTabRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
+            if let done, highlighted {
+                Button("Done", action: done)
+                    .controlSize(.small)
+                    .help("Remove the read-later mark (⌫)")
+            }
+            if showsReadLater && session.readLater { ReadLaterMark() }
             StatusBadge(state: session.activity, message: message)
         }
         .padding(.horizontal, 8)
