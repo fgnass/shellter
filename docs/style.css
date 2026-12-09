@@ -133,6 +133,8 @@ h2 { font: 700 clamp(32px, 3.8vw, 48px)/1.08 var(--display); letter-spacing: -0.
 .st-spin, .st-bell { width: 16px; height: 16px; flex: none; align-self: center; }
 .st-spin { color: var(--soft); }
 .st-bell { color: var(--bell); }
+.st-block { display: flex; gap: 3px; color: var(--bell); }
+.st-block svg { width: 15px; height: 15px; }
 
 /* Worktrees */
 .sb { width: 100%; max-width: 420px; padding: 20px 18px 16px; border-radius: 12px; background: var(--deep); box-shadow: 0 0 0 1px var(--rule), 0 24px 50px -24px rgba(0, 0, 0, 0.7); font-size: 15px; }
@@ -146,6 +148,10 @@ h2 { font: 700 clamp(32px, 3.8vw, 48px)/1.08 var(--display); letter-spacing: -0.
 .sb-dot { position: absolute; left: -5px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px var(--deep); }
 .sb-station { padding-top: 14px !important; font-size: 13px; font-weight: 600; color: var(--soft) !important; }
 .sb-mark { position: absolute; left: -9px; top: 50%; margin-top: -1px; width: 16px; height: 16px; color: var(--c); background: var(--deep); box-shadow: 0 0 0 3px var(--deep); }
+.sb-git { display: inline-flex; gap: 6px; font: 600 12px/1 var(--sans); }
+.git-ch, .git-up { font-weight: 600; white-space: nowrap; }
+.git-ch { color: #ff6b61; }
+.git-up { color: #5fd27c; }
 
 /* Paths */
 .path-demo { position: relative; width: 100%; }

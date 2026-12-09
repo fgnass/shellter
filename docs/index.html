@@ -30,6 +30,9 @@
     <g fill="none" stroke="#e9f3f2" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"><path d="M335 545 L415 625 L335 705"/><path d="M460 705 H644"/></g>
   </symbol>
   <symbol id="i-bell" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1.2c-.5 0-.9.4-.9.9v.4A4.4 4.4 0 0 0 3.6 6.8v2.6L2.4 11a.7.7 0 0 0 .6 1.1h10a.7.7 0 0 0 .6-1.1l-1.2-1.6V6.8a4.4 4.4 0 0 0-3.5-4.3v-.4c0-.5-.4-.9-.9-.9zM6.2 13a1.8 1.8 0 0 0 3.6 0z"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 16 16"><g fill="currentColor"><rect x="4" y="4.2" width="1.9" height="6.5" rx=".95"/><rect x="6.1" y="2" width="1.9" height="8" rx=".95"/><rect x="8.2" y="2.6" width="1.9" height="7.5" rx=".95"/><rect x="10.3" y="4.2" width="1.9" height="6.5" rx=".95"/><rect x="4" y="7.6" width="8.2" height="6.9" rx="3.2"/><rect x="2" y="7.4" width="1.9" height="4.6" rx=".95" transform="rotate(-28 3 9.7)"/></g></symbol>
+  <symbol id="i-ask" viewBox="0 0 16 16"><mask id="m-ask"><rect width="16" height="16" fill="#fff"/><path d="M6.3 5.3a1.8 1.8 0 1 1 2.5 1.7c-.5.2-.8.6-.8 1.1v.3" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="10.3" r=".9" fill="#000"/></mask><path mask="url(#m-ask)" fill="currentColor" d="M3.5 1.5h9a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H8.4l-3.4 2.6V12H3.5a2 2 0 0 1-2-2V3.5a2 2 0 0 1 2-2z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 16 16"><g fill="currentColor"><path fill-rule="evenodd" d="M4.8 4.2a3.8 3.8 0 1 1 0 7.6 3.8 3.8 0 0 1 0-7.6zm-.9 2.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/><rect x="8" y="7.1" width="7" height="1.8" rx=".6"/><rect x="11.4" y="8" width="1.7" height="3" rx=".5"/><rect x="13.3" y="8" width="1.7" height="2.3" rx=".5"/></g></symbol>
   <symbol id="i-spin" viewBox="0 0 16 16"><g stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 1.5v3" opacity="1"/><path d="m12.6 3.4-2.1 2.1" opacity=".88"/><path d="M14.5 8h-3" opacity=".76"/><path d="m12.6 12.6-2.1-2.1" opacity=".64"/><path d="M8 14.5v-3" opacity=".52"/><path d="m3.4 12.6 2.1-2.1" opacity=".4"/><path d="M1.5 8h3" opacity=".3"/><path d="m3.4 3.4 2.1 2.1" opacity=".2"/></g></symbol>
   <symbol id="i-copy" viewBox="0 0 20 20"><rect x="6.5" y="6.5" width="10" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13.5 6.5V5.2a1.7 1.7 0 0 0-1.7-1.7H5.2a1.7 1.7 0 0 0-1.7 1.7v6.6a1.7 1.7 0 0 0 1.7 1.7h1.3" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
   <symbol id="i-check" viewBox="0 0 20 20"><path d="m4.5 10.5 3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -75,7 +78,7 @@
       <dl class="states">
         <div><dt><svg class="st-spin"><use href="#i-spin"/></svg>Working</dt><dd>A program reports progress, or shows a spinner in its title.</dd></div>
         <div><dt><svg class="st-bell"><use href="#i-bell"/></svg>Needs you</dt><dd>A program rings the bell or sends a notification, or it finished while you looked at another tab.</dd></div>
-        <div><dt>Blocked</dt><dd>A program reports that it waits for your approval, an answer or a login (OSC 7501). The symbol stays until it goes on.</dd></div>
+        <div><dt><span class="st-block"><svg><use href="#i-hand"/></svg><svg><use href="#i-ask"/></svg><svg><use href="#i-key"/></svg></span>Blocked</dt><dd>A program reports that it waits for your approval, an answer or a login (OSC 7501). The symbol shows which one, and it stays until the program goes on.</dd></div>
         <div><dt><kbd>⌘J</kbd></dt><dd>Go to the next tab that needs you. <kbd>⇧⌘J</kbd> lists all tabs that wait or work.</dd></div>
       </dl>
       <p>A project that does not need you now collapses to its header: click it. The header still shows how many tabs it has, and when one of them needs you.</p>
@@ -117,22 +120,23 @@
       <ul class="points">
         <li>The project icon is the icon of the folder in the Finder, or a logo that Shellter finds in the repository.</li>
         <li>Closed a project too soon? <kbd>⇧⌘T</kbd> opens it again, with its tabs and agent sessions.</li>
+        <li>The project of the selected tab shows its uncommitted changes (<b class="git-ch">±3</b>) and the commits to push (<b class="git-up">↑1</b>), for each worktree.</li>
         <li>Drag an agent tab into a terminal to insert the path of its conversation.</li>
       </ul>
     </div>
     <div class="sec-demo">
       <div class="sb" style="--c:#e8964a" aria-label="A project in the sidebar with two worktrees">
-        <div class="sb-proj"><span class="sb-icon">W</span>webshop</div>
+        <div class="sb-proj"><span class="sb-icon">W</span>webshop<span class="sb-git"><b class="git-up">↑1</b></span></div>
         <ol class="sb-line">
           <li><i class="sb-dot"></i>npm run dev<small>:5174</small></li>
-          <li class="sb-station"><svg class="sb-mark"><use href="#i-branch"/></svg>deposit-badge</li>
+          <li class="sb-station"><svg class="sb-mark"><use href="#i-branch"/></svg>deposit-badge<span class="sb-git"><b class="git-ch">±3</b></span></li>
           <li><i class="sb-dot"></i>Show the deposit per bottle<svg class="st-spin"><use href="#i-spin"/></svg></li>
-          <li class="sb-station"><svg class="sb-mark"><use href="#i-branch"/></svg>fix-checkout-total</li>
+          <li class="sb-station"><svg class="sb-mark"><use href="#i-branch"/></svg>fix-checkout-total<span class="sb-git"><b class="git-ch">±1</b><b class="git-up">↑2</b></span></li>
           <li><i class="sb-dot"></i>Fix the rounding in the total<svg class="st-bell"><use href="#i-bell"/></svg></li>
           <li><i class="sb-dot"></i>zsh</li>
         </ol>
       </div>
-      <p class="note">The main worktree is at the top. Below it, two worktrees with an agent each.</p>
+      <p class="note">The main worktree is at the top. Below it, two worktrees with an agent each, and their Git status.</p>
     </div>
   </section>
 
