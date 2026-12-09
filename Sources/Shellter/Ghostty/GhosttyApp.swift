@@ -33,6 +33,8 @@ protocol TerminalEventHandler: AnyObject {
     func terminal(_ view: TerminalView, didEmit event: TerminalEvent)
     func terminalDidRequestClose(_ view: TerminalView, processAlive: Bool)
     func terminalDidReceiveInput(_ view: TerminalView)
+    /// The user pressed Return: they answered the program or ran a command.
+    func terminalDidSubmitInput(_ view: TerminalView)
     /// What a link in the terminal opens: a URL, or a file (also when its path is broken onto
     /// the next line).
     func terminal(_ view: TerminalView, urlForLink link: String) -> URL?

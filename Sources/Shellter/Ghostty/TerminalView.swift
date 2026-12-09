@@ -495,6 +495,12 @@ final class TerminalView: NSView {
             return
         }
         eventHandler?.terminalDidReceiveInput(self)
+        // Return without modifiers sends a line: a prompt to an agent or a command. Shift or
+        // Option with Return start a new line in agents; Return in an input method commits text.
+        if [36, 76].contains(event.keyCode), markedText.length == 0,
+           event.modifierFlags.isDisjoint(with: [.shift, .option, .control, .command]) {
+            eventHandler?.terminalDidSubmitInput(self)
+        }
 
         // Translate mods for configs like macos-option-as-alt.
         let tmods = Self.flags(ghostty_surface_key_translation_mods(surface, Self.mods(event.modifierFlags)))

@@ -117,7 +117,7 @@ final class Session: ObservableObject, Identifiable {
     @Published var customTitle: String?
 
     /// The user marked the tab to read it later (⌘D). Unlike the bell, the mark stays when
-    /// the user looks at the tab: only the user removes it.
+    /// the user looks at the tab. It goes when the user presses Return in the tab, or ⌘D.
     @Published var readLater = false
 
     var title: String {

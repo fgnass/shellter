@@ -18,8 +18,8 @@ A macOS terminal with vertical tabs, grouped by project. Built on libghostty.
 - A click on a project header collapses the project. The header then shows the
   number of its tabs and the most urgent status. ⌘J still finds its tabs.
 - ⌘D marks a tab to read later, for an answer that you want to read when you
-  have time. Unlike the bell, the bookmark stays when you look at the tab, until
-  you press ⌘D again. The activity list (⇧⌘J) shows the marked tabs in its own
+  have time. Unlike the bell, the bookmark stays when you look at the tab. It goes
+  when you press Return in the tab (you answered), or ⌘D again. The activity list (⇧⌘J) shows the marked tabs in its own
   section; ⌫ or Done removes the mark there.
 - While Shellter is in the background, macOS shows a notification when a tab
   waits for you, fails or is done. A click opens the tab.

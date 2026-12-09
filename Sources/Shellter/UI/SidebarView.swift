@@ -826,7 +826,7 @@ struct ReadLaterMark: View {
             .font(.system(size: 10, weight: .semibold))
             .foregroundStyle(Color.accentColor)
             .frame(width: 14, height: 14)
-            .help("Read later (⌘D removes the mark)")
+            .help("Read later. Return in the tab or ⌘D removes the mark.")
     }
 }
 

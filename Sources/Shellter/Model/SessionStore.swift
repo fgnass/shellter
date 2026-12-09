@@ -589,6 +589,13 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         s.dismissEndedProgramStatus()
     }
 
+    /// The user answered in the tab: what they marked to read later is done.
+    func terminalDidSubmitInput(_ view: TerminalView) {
+        guard let s = session(for: view), s.readLater else { return }
+        s.readLater = false
+        scheduleSave()
+    }
+
     func terminal(_ view: TerminalView, pathForSidebarItem data: Data) -> URL? {
         guard let item = try? JSONDecoder().decode(SidebarDragItem.self, from: data) else { return nil }
         if let root = item.group { return URL(fileURLWithPath: root, isDirectory: true) }
