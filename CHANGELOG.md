@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.0](https://github.com/fgnass/shellter/compare/v0.5.0...v0.6.0) (2026-12-09)
+
+
+### Features
+
+* ⌘D marks a tab to read later: a blue bookmark in the sidebar (also on a collapsed project) that stays when you look at the tab, until you press ⌘D again or use the tab menu; the activity list (⇧⌘J) shows the marked tabs in a Read Later section, where ⌫ or Done removes the mark; the mark persists across restarts ([84313b4](https://github.com/fgnass/shellter/commit/84313b473ebcce9e4e6d1ed46a1884b94aff442a))
+* every project shows its Git status again, not only the project of the selected tab; git status runs for all working trees with tabs ([33634d9](https://github.com/fgnass/shellter/commit/33634d933e97517fbfed4afc7cb81074ec4f099f))
+* Return in a tab removes its read-later mark: the user answered the agent or ran a command; Shift or Option with Return (a new line in agents) and Return in an input method keep it ([50b6505](https://github.com/fgnass/shellter/commit/50b650570b4b47c865c284ea34be489ae8e76eba))
+
 ## [0.5.0](https://github.com/fgnass/shellter/compare/v0.4.0...v0.5.0) (2026-12-08)
 
 
