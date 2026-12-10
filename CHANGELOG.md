@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/fgnass/shellter/compare/v0.6.0...v0.7.0) (2026-12-10)
+
+
+### Features
+
+* a collapsed project header shows no tab count; it shows its chevron at all times, so you see that tabs are hidden, and the Git status of all its worktrees; the tab count moves to the tooltip ([e720b6e](https://github.com/fgnass/shellter/commit/e720b6ef5dde6e298d2e5d87b4f0bb6d9a1c76bd))
+
 ## [0.6.0](https://github.com/fgnass/shellter/compare/v0.5.0...v0.6.0) (2026-12-09)
 
 
