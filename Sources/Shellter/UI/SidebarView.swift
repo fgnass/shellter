@@ -8,6 +8,7 @@ struct SidebarView: View {
     @ObservedObject private var projectColors = ProjectColors.shared
     @ObservedObject private var editors = EditorSettings.shared
     @ObservedObject private var updater = Updater.shared
+    @ObservedObject private var diskAccess = DiskAccess.shared
     @Environment(\.colorScheme) private var colorScheme
     @State private var dropTargeted = false
     /// The item that the user drags inside the sidebar.
@@ -37,6 +38,7 @@ struct SidebarView: View {
                 .help("New Tab (⌘T)")
                 .focusable(false)
                 Spacer()
+                diskAccessButton
                 updateButton
                 recentMenu
             }
@@ -67,6 +69,19 @@ struct SidebarView: View {
             }
             .buttonStyle(.borderless)
             .help("Shellter \(release.version.description) is available")
+            .focusable(false)
+        }
+    }
+
+    /// Shows while Shellter has no Full Disk Access. A click explains why it needs it.
+    @ViewBuilder
+    private var diskAccessButton: some View {
+        if !diskAccess.granted && !diskAccess.dismissed {
+            Button { diskAccess.offer() } label: {
+                Image(systemName: "lock.shield").foregroundStyle(.orange)
+            }
+            .buttonStyle(.borderless)
+            .help("Shellter has no Full Disk Access")
             .focusable(false)
         }
     }

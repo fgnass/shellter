@@ -166,6 +166,7 @@ struct WindowSettingsView: View {
     @ObservedObject private var editors = EditorSettings.shared
     @ObservedObject private var updater = Updater.shared
     @ObservedObject private var notifier = Notifier.shared
+    @ObservedObject private var diskAccess = DiskAccess.shared
     @State private var axAccess = LinkedWindows.hasAccess
 
     private var opacity: Double { settings.state.backgroundOpacity ?? chrome.opacity }
@@ -214,6 +215,27 @@ struct WindowSettingsView: View {
             }
             .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
                 if axAccess != LinkedWindows.hasAccess { axAccess = LinkedWindows.hasAccess }
+                diskAccess.refresh()
+            }
+            Section("Privacy") {
+                LabeledContent("Full Disk Access") {
+                    if diskAccess.granted {
+                        Text("On").foregroundStyle(.secondary)
+                    } else {
+                        Button("Open System Settings…") { diskAccess.openSettings() }
+                    }
+                }
+                Text("When a program in a tab reads the data of another app, macOS asks if "
+                     + "Shellter may access data from other apps. It does not keep the answer. "
+                     + "With Full Disk Access, it does not ask.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                if !diskAccess.granted {
+                    Toggle("Show a button in the sidebar", isOn: Binding(
+                        get: { !diskAccess.dismissed },
+                        set: { diskAccess.dismissed = !$0 }
+                    ))
+                }
             }
             Section("Notifications") {
                 Toggle("Show system notifications", isOn: $notifier.enabled)
