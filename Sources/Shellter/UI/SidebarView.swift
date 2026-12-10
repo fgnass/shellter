@@ -555,11 +555,14 @@ private struct GroupHeader: View {
     let group: SessionGroup
     /// The project line starts below the icon.
     var onLine = false
-    /// Only the header shows. It sums up the tabs: their icons and the most urgent status.
+    /// Only the header shows, with the chevron. It shows the most urgent status of the tabs,
+    /// a bookmark and the Git status, but no tab count: a number that looks important and is not.
     var collapsed = false
     /// The selected tab is in this collapsed project.
     var selected = false
     @State private var hovered = false
+
+    private var tabs: String { group.sessions.count == 1 ? "1 tab" : "\(group.sessions.count) tabs" }
 
     var body: some View {
         HStack(spacing: 7) {
@@ -574,11 +577,8 @@ private struct GroupHeader: View {
                 WorktreeLabelView(label: label, small: true)
                     .help(label.help)
             }
-            if collapsed {
-                TabCount(count: group.sessions.count)
-            } else if let first = group.sections.first {
-                GitBadge(trees: [first.id])
-            }
+            // Collapsed: the Git status of all its worktrees, as no station shows it.
+            GitBadge(trees: collapsed ? group.sections.map(\.id) : group.sections.prefix(1).map(\.id))
             Spacer(minLength: 0)
             if collapsed {
                 if group.sessions.contains(where: \.readLater) { ReadLaterMark() }
@@ -587,7 +587,7 @@ private struct GroupHeader: View {
             Image(systemName: "chevron.right")
                 .font(.system(size: 9, weight: .bold))
                 .rotationEffect(.degrees(collapsed ? 0 : 90))
-                .opacity(hovered ? 1 : 0)
+                .opacity(collapsed || hovered ? 1 : 0)   // collapsed: shows that tabs are hidden
                 .frame(width: 10)
         }
         .padding(.horizontal, 6)
@@ -601,7 +601,7 @@ private struct GroupHeader: View {
                 .padding(.bottom, collapsed ? 4 : 0)
         )
         .onHover { hovered = $0 }
-        .help(collapsed ? "\(group.id)\nClick to show the tabs" : group.id)
+        .help(collapsed ? "\(group.id)\n\(tabs)\nClick to show them" : group.id)
     }
 }
 
@@ -640,23 +640,6 @@ private struct GitBadge: View {
             if s.changed.count > 15 { lines.append("…and \(s.changed.count - 15) more") }
         }
         return lines.joined(separator: "\n")
-    }
-}
-
-/// The number of tabs of a collapsed project, next to its name.
-private struct TabCount: View {
-    let count: Int
-
-    var body: some View {
-        Text("\(count)")
-            .font(.system(size: 10, weight: .semibold))
-            .monospacedDigit()
-            .foregroundStyle(.primary.opacity(0.75))
-            .padding(.horizontal, 6)
-            .frame(minWidth: 18, minHeight: 16)
-            .background(Capsule().fill(.primary.opacity(0.2)))
-            .fixedSize()
-            .help(count == 1 ? "1 tab" : "\(count) tabs")
     }
 }
 

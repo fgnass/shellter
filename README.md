@@ -13,10 +13,10 @@ A macOS terminal with vertical tabs, grouped by project. Built on libghostty.
   and `error`. A blocked or failed tab keeps its symbol until the program reports
   something else or ends. The message of the report is the symbol's tooltip.
 - Each project shows uncommitted changes (`±3`) and
-  commits that are not pushed (`↑2`), but not when collapsed. The tooltip
-  lists the files.
-- A click on a project header collapses the project. The header then shows the
-  number of its tabs and the most urgent status. ⌘J still finds its tabs.
+  commits that are not pushed (`↑2`). The tooltip lists the files.
+- A click on a project header collapses the project. The header then shows a
+  chevron, the most urgent status of its tabs and the Git status of all its
+  worktrees. ⌘J still finds its tabs.
 - ⌘D marks a tab to read later, for an answer that you want to read when you
   have time. Unlike the bell, the bookmark stays when you look at the tab. It goes
   when you press Return in the tab (you answered), or ⌘D again. The activity list (⇧⌘J) shows the marked tabs in its own
