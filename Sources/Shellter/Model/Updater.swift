@@ -43,6 +43,10 @@ final class Updater: ObservableObject {
         return text.flatMap(ReleaseVersion.init)
     }
 
+    /// A build from scripts/build.sh. It is not installed and not updated: only a manual
+    /// check (menu) asks GitHub, so its version does not show an update all the time.
+    static var isDevelopmentBuild: Bool { Bundle.main.bundleURL.path.contains("/DerivedData/") }
+
     func start() {
         // Not right at launch: the tabs come first.
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.checkIfDue() }
@@ -52,7 +56,7 @@ final class Updater: ObservableObject {
     }
 
     private func checkIfDue() {
-        guard automatic else { return }
+        guard automatic, !Self.isDevelopmentBuild else { return }
         let last = UserDefaults.standard.object(forKey: Self.lastCheckKey) as? Date ?? .distantPast
         if Date().timeIntervalSince(last) >= Self.interval { check(interactive: false) }
     }
@@ -119,7 +123,7 @@ final class Updater: ObservableObject {
 
     private func install(_ release: Release) {
         let app = Bundle.main.bundleURL
-        guard !app.path.contains("/DerivedData/") else {
+        guard !Self.isDevelopmentBuild else {
             alert("This is a development build.", "Updates are installed only into an installed Shellter.")
             return
         }
