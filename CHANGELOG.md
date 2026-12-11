@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.0](https://github.com/fgnass/shellter/compare/v0.7.0...v0.8.0) (2026-12-11)
+
+
+### Features
+
+* without Full Disk Access, a shield in the sidebar explains why macOS keeps asking to access data from other apps and opens System Settings; Settings → Privacy shows the access ([c50c4bf](https://github.com/fgnass/shellter/commit/c50c4bff9e3e89b8eca679b8395ac09829ce96af))
+
+
+### Bug Fixes
+
+* a development build does not check for updates automatically, so its version does not offer a release that it cannot install ([9ee455d](https://github.com/fgnass/shellter/commit/9ee455de5d4bcaa60fc7c216a668a2390b4ca039))
+
 ## [0.7.0](https://github.com/fgnass/shellter/compare/v0.6.0...v0.7.0) (2026-12-10)
 
 
