@@ -83,8 +83,7 @@
         <div><dt><kbd>⌘J</kbd></dt><dd>Go to the next tab that needs you. <kbd>⇧⌘J</kbd> lists all tabs that wait or work.</dd></div>
         <div><dt><svg class="st-later"><use href="#i-later"/></svg><kbd>⌘D</kbd></dt><dd>An answer you want to read when you have time: mark the tab to read later. The bookmark stays until you answer in the tab, and <kbd>⇧⌘J</kbd> lists the marked tabs.</dd></div>
       </dl>
-      <p>A project that does not need you now collapses to its header: click it. The header still shows when one of its tabs needs you.</p>
-      <p>Shellter knows Claude Code, Codex, OpenCode, Pi and Antigravity. Add other agents in the settings: Shellter then shows them with their own icon and starts them again after a reboot.</p>
+      <p>Shellter knows Claude Code, Codex, OpenCode, Pi and Antigravity, and you can add other agents in the settings.</p>
     </div>
     <div class="sec-demo dock-demo">
       <div class="dock" aria-hidden="true">
@@ -119,12 +118,7 @@
       <p class="kicker">Projects and worktrees</p>
       <h2 id="h-worktrees">One project. All its worktrees.</h2>
       <p>Two agents work in parallel, each in its own Git worktree. Shellter keeps them in one project: each worktree is a station on the project line, with its branch and its tabs.</p>
-      <ul class="points">
-        <li>The project icon is the icon of the folder in the Finder, or a logo that Shellter finds in the repository.</li>
-        <li>Closed a project too soon? <kbd>⇧⌘T</kbd> opens it again, with its tabs and agent sessions.</li>
-        <li>Each project shows its uncommitted changes (<b class="git-ch">±3</b>) and the commits to push (<b class="git-up">↑1</b>), for each worktree.</li>
-        <li>Drag an agent tab into a terminal to insert the path of its conversation.</li>
-      </ul>
+      <p>Each worktree shows its uncommitted changes (<b class="git-ch">±3</b>) and the commits to push (<b class="git-up">↑1</b>).</p>
     </div>
     <div class="sec-demo">
       <div class="sb" style="--c:#e8964a" aria-label="A project in the sidebar with two worktrees">
@@ -142,21 +136,16 @@
     </div>
   </section>
 
-  <!-- PATHS -->
-  <section class="sec" id="paths" aria-labelledby="h-paths">
+  <!-- AGENT ANSWERS -->
+  <section class="sec" id="answers" aria-labelledby="h-answers">
     <div class="sec-copy">
-      <p class="kicker">Paths and links</p>
-      <h2 id="h-paths">Your agent names a file. One click shows it.</h2>
-      <p>Click a file path in the terminal, and Quick Look shows the file. Shellter finds the file also when the agent broke the path onto two lines. <code>~</code>, paths relative to the tab's folder and file names with spaces work too.</p>
-      <ul class="points">
-        <li>Right-click a path for Open, Reveal in Finder and Copy Path.</li>
-        <li>A path with line and column, such as <code>main.swift:12:5</code>, opens the file.</li>
-        <li>A web link opens in your browser.</li>
-      </ul>
+      <p class="kicker">Made for agent answers</p>
+      <h2 id="h-answers">Keep the question in view. Answer below.</h2>
+      <p>Your agent asks three questions, then works on and writes a lot more. Select the questions and choose <b>Pin to Top</b> from the context menu. They stay at the top of the terminal while you scroll down to the input and write your answer.</p>
     </div>
-    <figure class="sec-demo">
-      <img class="shot" src="assets/img/shot-paths.jpg" width="1530" height="780" loading="lazy" decoding="async" alt="Part of an answer of Claude Code in Shellter: the report is ready at reports/checkout-totals.pdf. A right-click on the path opens a menu with Quick Look, Open, Reveal in Finder and Copy Path, followed by Copy, Copy Raw Text, Paste and Select All.">
-      <figcaption class="note">A right-click on a path that the agent wrote.</figcaption>
+    <figure class="sec-demo sec-demo-small">
+      <img class="shot" src="assets/img/shot-pin.jpg" width="1540" height="1166" loading="lazy" decoding="async" alt="Claude Code in Shellter. At the top, a pinned block with the three questions of the agent about a payment provider: PayPal, refunds and the go-live date. Below it, the agent's later work, and at the bottom the user's answer to the three questions in the input.">
+      <figcaption class="note">The questions stay pinned. The answer goes in the input at the bottom.</figcaption>
     </figure>
   </section>
 
@@ -166,11 +155,7 @@
       <p class="kicker">Pictures in the answer</p>
       <h2 id="h-graphics">Your agent writes HTML. You see a picture.</h2>
       <p>Some answers are easier to read as a picture: a chart, a diagram, a table, a quick sketch of a layout. Your agent can write it as a small HTML page. Shellter draws the page as an image and shows it in the agent's answer, in the font, size and colors of your terminal.</p>
-      <ul class="points">
-        <li>Shellter gives your agents one more tool, through a small MCP server. Turn it on for Claude Code, Codex, OpenCode, Pi or Antigravity in Settings → Agents.</li>
-        <li>The image is static: no clicks, no animation. It stays with its text when you scroll.</li>
-        <li>In other terminals, the agent does not get the tool. Its answers stay plain text.</li>
-      </ul>
+      <p>Turn it on for your agents in Settings → Agents. In other terminals, their answers stay plain text.</p>
     </div>
     <figure class="sec-demo">
       <img class="shot" src="assets/img/shot-graphics.jpg" width="1540" height="900" loading="lazy" decoding="async" alt="Part of an answer of Claude Code in Shellter: it changed src/shop/deposit.ts and the tests pass. Below the text, a diagram compares the checkout before and after the fix: before, twelve red arrows go from checkout to postgres, at p95 640 ms. After, one green arrow, at p95 190 ms.">
@@ -184,11 +169,7 @@
       <p class="kicker">Fonts and themes</p>
       <h2 id="h-looks">Make it yours. The sidebar follows.</h2>
       <p>Shellter comes with 12 coding fonts and the 450+ themes of Ghostty. It also finds the themes of VS Code, Cursor and other editors, and it can follow the theme of your editor. The sidebar takes the colors of the terminal.</p>
-      <ul class="points">
-        <li>Transparency with blur, and three sidebar styles: terminal colors, the macOS sidebar, or floating glass on macOS 26.</li>
-        <li>Import <code>.itermcolors</code> or VS Code theme files.</li>
-        <li>Shellter reads your Ghostty config too.</li>
-      </ul>
+      <p>Add transparency with blur, and choose the sidebar style: terminal colors, the macOS sidebar, or floating glass on macOS 26.</p>
     </div>
     <figure class="sec-demo">
       <img class="shot" src="assets/img/shot-looks.jpg" width="2720" height="1520" loading="lazy" decoding="async" alt="The same Shellter window in the light theme Atom One Light, with the floating glass sidebar of macOS 26.">
@@ -196,46 +177,8 @@
     </figure>
   </section>
 
-  <!-- COPY -->
-  <section class="sec sec-flip" id="copy" aria-labelledby="h-copy">
-    <div class="sec-copy">
-      <p class="kicker">Copy and paste</p>
-      <h2 id="h-copy">Copy from an agent. Paste clean text.</h2>
-      <p>Coding agents draw their answers for the terminal: with markers, indents, quote bars and a line break wherever a line is full. Copy that into a mail or a chat, and you clean it up by hand. In a tab with a coding agent, Shellter does that for you.</p>
-      <ul class="points">
-        <li>Markers, indents and quote bars go. Paragraphs, lists and tables stay.</li>
-        <li>Works with Claude Code, Codex and Antigravity.</li>
-        <li><kbd>⌥⌘C</kbd> copies the text as the terminal shows it.</li>
-      </ul>
-    </div>
-    <div class="sec-demo copy-demo" aria-label="The same draft before and after copying">
-      <div class="copy-card">
-        <span class="copy-label">In the terminal</span>
-<pre class="copy-term">⏺ Here is the draft:
-
-  <i>▎</i> Hi Sam, the new server is ready. Could<i>↵</i>
-  <i>▎</i> you check two reports on Friday before<i>↵</i>
-  <i>▎</i> we switch the traffic?
-  <i>▎</i>
-  <i>▎</i> 1. Save the totals of two reports from<i>↵</i>
-  <i>▎</i> the last import.
-  <i>▎</i> 2. Compare them after the switch.</pre>
-      </div>
-      <span class="copy-step"><kbd>⌘C</kbd></span>
-      <div class="copy-card">
-        <span class="copy-label">In your clipboard</span>
-<pre class="copy-clip">Here is the draft:
-
-Hi Sam, the new server is ready. Could you check two reports on Friday before we switch the traffic?
-
-1. Save the totals of two reports from the last import.
-2. Compare them after the switch.</pre>
-      </div>
-    </div>
-  </section>
-
   <!-- COMPACT MODE -->
-  <section class="sec" id="compact" aria-labelledby="h-compact">
+  <section class="sec sec-flip" id="compact" aria-labelledby="h-compact">
     <div class="sec-copy">
       <p class="kicker">Compact Mode</p>
       <h2 id="h-compact">Talk to your agent. Keep the screen free.</h2>
@@ -252,6 +195,25 @@ Hi Sam, the new server is ready. Could you check two reports on Friday before we
     </figure>
   </section>
 
+  <!-- MORE -->
+  <section class="more" id="more" aria-labelledby="h-more">
+    <div class="sec-copy">
+      <p class="kicker">And more</p>
+      <h2 id="h-more">The small things.</h2>
+    </div>
+    <ul class="more-list">
+      <li><b>Sessions survive a restart.</b> Your shells and agents run on when Shellter quits or updates.</li>
+      <li><b>Reopen a project.</b> <kbd>⇧⌘T</kbd> opens a closed project again, with its tabs and agent sessions.</li>
+      <li><b>Your own agents.</b> Add other agent CLIs in the settings. Shellter shows their icon and starts them again after a reboot.</li>
+      <li><b>Collapse a project.</b> Click its header. The header still shows when a tab needs you.</li>
+      <li><b>Project icons.</b> The icon of the folder in the Finder, or a logo that Shellter finds in the repository.</li>
+      <li><b>Conversation paths.</b> Drag an agent tab into a terminal to insert the path of its conversation.</li>
+      <li><b>Clickable paths.</b> Click a file path, and Quick Look shows the file. This works also when the path breaks onto two lines or has a line number. Web links open in your browser.</li>
+      <li><b>Clean copy.</b> <kbd>⌘C</kbd> copies the text without markers, indents or line breaks from the terminal, ready for a mail or a chat.</li>
+      <li><b>Themes.</b> Import <code>.itermcolors</code> or VS Code theme files. Shellter reads your Ghostty config too.</li>
+    </ul>
+  </section>
+
   <!-- COMPARE -->
   <section class="compare" id="compare" aria-labelledby="h-compare">
     <div class="sec-copy">
@@ -266,7 +228,7 @@ Hi Sam, the new server is ready. Could you check two reports on Friday before we
       </details>
       <details class="vs">
         <summary><b>Rex</b><span>A new terminal and multiplexer on libghostty that makes every machine feel like localhost.</span></summary>
-        <p>Rex runs your sessions on a Rex server, on your Mac or on a remote machine, and you open them from your Mac, iPhone or iPad. It adds splits, SSH and Tailscale, port forwarding and a CLI that agents can use to control panes. Shellter does not multiplex. It is only a terminal on your Mac: each agent CLI runs in its own tab, grouped by project, and Shellter shows when it needs you. <a href="https://www.superlogical.com/rex">Rex by Superlogical</a></p>
+        <p>Rex runs your sessions on a Rex server, on your Mac or on a remote machine, and you open them from your Mac, iPhone or iPad. It adds splits, SSH and Tailscale, port forwarding and a CLI that agents can use to control panes. Shellter keeps your sessions through a restart, but it does not multiplex. It is only a terminal on your Mac: each agent CLI runs in its own tab, grouped by project, and Shellter shows when it needs you. <a href="https://www.superlogical.com/rex">Rex by Superlogical</a></p>
       </details>
       <details class="vs">
         <summary><b>cmux</b><span>Also built on libghostty, with vertical tabs and a full workspace for coding agents.</span></summary>
