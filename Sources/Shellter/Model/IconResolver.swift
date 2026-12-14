@@ -369,9 +369,12 @@ final class IconResolver {
         }
         // A shape that fills most of its square (an app icon, a badge) brings its own background.
         guard opaque > 0, Double(opaque) / Double(n * n) < 0.6 else { return nil }
-        // An app icon has a margin around it, but its shape is solid: it fills its own bounding box.
-        let box = (maxX - minX + 1) * (maxY - minY + 1)
-        guard Double(opaque) / Double(box) < 0.75 else { return nil }
+        // An app icon has a margin around it, but its shape is solid and about square: it fills
+        // its own bounding box, and the box covers a large part of the image. A thin bar is a mark.
+        let bw = maxX - minX + 1, bh = maxY - minY + 1, box = bw * bh
+        let square = Double(min(bw, bh)) / Double(max(bw, bh)) >= 0.8
+        let solid = Double(opaque) / Double(box) >= 0.75
+        guard !(solid && square && Double(box) / Double(n * n) >= 0.25) else { return nil }
         if Double(dark) / Double(opaque) >= 0.6 { return .dark }
         if Double(light) / Double(opaque) >= 0.85 { return .light }
         return nil

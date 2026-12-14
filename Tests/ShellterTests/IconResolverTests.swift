@@ -77,6 +77,10 @@ final class IconResolverTests: XCTestCase {
         XCTAssertNil(IconResolver.tone(of: image(##"<rect x="5" y="5" width="90" height="90" rx="20" fill="#000"/>"##)))
     }
 
+    func testAnAppIconWithAMarginBringsItsOwnBackground() {
+        XCTAssertNil(IconResolver.tone(of: image(##"<rect x="15" y="15" width="70" height="70" rx="16" fill="#000"/>"##)))
+    }
+
     func testAColorfulMarkHasNoTone() {
         XCTAssertNil(IconResolver.tone(of: image(##"<rect x="40" y="10" width="20" height="80" fill="#f80"/>"##)))
     }
