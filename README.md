@@ -28,6 +28,14 @@ A macOS terminal with vertical tabs, grouped by project. Built on libghostty.
   and Branch Session, and starts again where it was after a reboot. Add other
   agents in Settings → Agents: a name, the name of the program, and the
   commands that start and resume it.
+- Inline images: coding agents can show charts and diagrams in their replies, in the
+  terminal's font and colors. `Shellter --mcp` is an MCP server with the tool
+  `render_inline`: the agent passes HTML, Shellter renders it and answers with a block
+  (the marker `shellter://<id>`, blank lines, `shellter:end`). The agent puts the block
+  into its reply, and the image shows over it, pinned to the text. Settings → Agents →
+  Inline Images registers the server with Claude Code, Codex, OpenCode, Pi and
+  Antigravity, and allows the tool where the agent asks before a tool call. Outside a
+  Shellter tab the server offers no tool.
 - Tabs and their directories persist across restarts.
 - Processes survive a restart of Shellter: each tab runs in a
   [zmx](https://github.com/neurosnap/zmx) session. When Shellter starts again,
@@ -72,8 +80,11 @@ git submodule update --init
 
 `vendor/ghostty` is a submodule at a commit of upstream Ghostty. Shellter's own
 changes to it are in `patches/ghostty-*.patch`: `build-ghostty.sh` applies them
-for the build and takes them back afterwards. Today there is one: it passes OSC
-7501 reports to the app (libghostty parses them, but its app API drops them).
+for the build and takes them back afterwards. Today there are two:
+`ghostty-program-status.patch` passes OSC 7501 reports to the app (libghostty parses
+them, but its app API drops them), and `ghostty-inline-images.patch` adds a C API that
+stores images and places them at `shellter://<id>` markers on screen (Kitty graphics
+placements, pinned to the marker's cell).
 
 To update Ghostty: check out the new commit in `vendor/ghostty`, run
 `./scripts/build-ghostty.sh` (it stops if a patch no longer applies), build, test,

@@ -325,6 +325,7 @@ struct WindowSettingsView: View {
 
 struct AgentSettingsView: View {
     @ObservedObject private var agents = CustomAgents.shared
+    @ObservedObject private var inlineImages = InlineImageSetup.shared
 
     var body: some View {
         Form {
@@ -352,6 +353,30 @@ struct AgentSettingsView: View {
                     }
                 }
             }
+            Section {
+                ForEach(InlineImageSetup.agents, id: \.self) { agent in
+                    Toggle(isOn: Binding(get: { inlineImages.isOn(agent) },
+                                         set: { inlineImages.set(agent, $0) })) {
+                        Label { Text(agent.name) } icon: { AgentIcon(agent: agent, size: 16) }
+                    }
+                }
+                if let error = inlineImages.error {
+                    Text(error).font(.callout).foregroundStyle(.red).textSelection(.enabled)
+                }
+            } header: {
+                HStack {
+                    Text("Inline Images")
+                    if inlineImages.busy { ProgressView().controlSize(.small) }
+                }
+            } footer: {
+                Text("The agent can show charts, diagrams and tables as images in its reply. "
+                     + "Shellter adds its MCP server to the agent's user settings; outside of "
+                     + "Shellter the server offers no tool.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            .disabled(inlineImages.busy)
+            .onAppear { inlineImages.refresh() }
             Section {
                 Button("Add Agent", systemImage: "plus") { agents.add() }
             } footer: {

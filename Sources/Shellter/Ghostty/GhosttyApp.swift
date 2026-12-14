@@ -164,6 +164,23 @@ final class GhosttyApp {
         return NSColor(srgbRed: CGFloat(c.r) / 255, green: CGFloat(c.g) / 255, blue: CGFloat(c.b) / 255, alpha: 1)
     }
 
+    /// A color of the current config (e.g. "foreground"), as sRGB bytes.
+    func configColor(_ key: String) -> (UInt8, UInt8, UInt8)? {
+        var c = ghostty_config_color_s()
+        guard get(key, &c) else { return nil }
+        return (c.r, c.g, c.b)
+    }
+
+    /// The first 16 colors of the palette.
+    var palette: [(UInt8, UInt8, UInt8)] {
+        var p = ghostty_config_palette_s()
+        guard get("palette", &p) else { return [] }
+        return withUnsafeBytes(of: &p.colors) { raw in
+            let colors = raw.bindMemory(to: ghostty_config_color_s.self)
+            return colors.prefix(16).map { ($0.r, $0.g, $0.b) }
+        }
+    }
+
     /// `background-opacity`, 0…1.
     var backgroundOpacity: Double {
         var v: Double = 1

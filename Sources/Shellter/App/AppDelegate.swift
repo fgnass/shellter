@@ -8,8 +8,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var switcher = TabSwitcher(store: store)
     private var keyMonitor: Any?
     private var termSource: DispatchSourceSignal?
+    private var inlineImageServer: InlineImageServer?
 
     static func main() {
+        // `Shellter --mcp`: the MCP server for inline images (see InlineImageMCP), no app.
+        if CommandLine.arguments.dropFirst().first == "--mcp" { InlineImageMCP.run() }
         LaunchEnvironment.clean()
         let app = NSApplication.shared
         let delegate = AppDelegate()
@@ -42,6 +45,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return self.switcher.handle(event, in: window) ? nil : event
         }
         store.start()
+        let server = InlineImageServer(store: store)
+        server.start()
+        inlineImageServer = server
+        InlineImages.startSync(store: store)
         handleTerminationSignal()
         Updater.shared.start()
         wc.showWindow(nil)

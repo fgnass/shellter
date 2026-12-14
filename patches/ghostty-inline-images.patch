@@ -1,0 +1,491 @@
+diff --git a/include/ghostty.h b/include/ghostty.h
+index 7bb6c53d2..5601a1a90 100644
+--- a/include/ghostty.h
++++ b/include/ghostty.h
+@@ -1301,6 +1301,21 @@ GHOSTTY_API bool ghostty_surface_read_text(ghostty_surface_t,
+                                               ghostty_text_s*);
+ GHOSTTY_API void ghostty_surface_free_text(ghostty_surface_t, ghostty_text_s*);
+ 
++// Shellter: inline images. An image (RGBA, width * height * 4 bytes) is
++// stored under an ID; the text "shellter://<hex id>" in the terminal marks
++// where it shows. sync places the images of the markers in the viewport,
++// removes placements whose marker is gone, and writes the IDs of markers
++// without an image into `missing` (returns their number).
++GHOSTTY_API bool ghostty_surface_inline_image_add(ghostty_surface_t,
++                                                  uint32_t id,
++                                                  uint32_t width,
++                                                  uint32_t height,
++                                                  const uint8_t* rgba,
++                                                  size_t len);
++GHOSTTY_API size_t ghostty_surface_inline_images_sync(ghostty_surface_t,
++                                                      uint32_t* missing,
++                                                      size_t missing_cap);
++
+ #ifdef __APPLE__
+ GHOSTTY_API void ghostty_surface_set_display_id(ghostty_surface_t, uint32_t);
+ GHOSTTY_API void* GHOSTTY_NULLABLE ghostty_surface_quicklook_font(ghostty_surface_t);
+diff --git a/src/apprt/embedded.zig b/src/apprt/embedded.zig
+index 75fb7c87b..393b3f830 100644
+--- a/src/apprt/embedded.zig
++++ b/src/apprt/embedded.zig
+@@ -2117,6 +2117,325 @@ pub const CAPI = struct {
+         ptr.deinit();
+     }
+ 
++    /// Shellter: store an RGBA image under `id` in the Kitty image storage
++    /// of the active screen, for inline_images_sync to place. Replaces an
++    /// image with the same ID and its placements.
++    export fn ghostty_surface_inline_image_add(
++        surface: *Surface,
++        id: u32,
++        width: u32,
++        height: u32,
++        rgba: [*]const u8,
++        len: usize,
++    ) bool {
++        if (id == 0 or width == 0 or height == 0) return false;
++        if (len != @as(usize, width) * @as(usize, height) * 4) return false;
++        const core = &surface.core_surface;
++        const alloc = core.alloc;
++        const data = alloc.dupe(u8, rgba[0..len]) catch return false;
++
++        core.renderer_state.mutex.lockUncancelable(global.io());
++        const screen = core.renderer_state.terminal.screens.active;
++        screen.kitty_images.addImage(global.io(), alloc, screen, .{
++            .id = id,
++            .width = width,
++            .height = height,
++            .format = .rgba,
++            .data = .{ .complete = data },
++        }) catch {
++            core.renderer_state.mutex.unlock(global.io());
++            alloc.free(data);
++            return false;
++        };
++        core.renderer_state.mutex.unlock(global.io());
++        core.renderer_thread.wakeup.notify() catch {};
++        return true;
++    }
++
++    /// Shellter: place inline images at their markers. A marker is the text
++    /// `shellter://<hex id>` in the viewport; the image goes on the marker's
++    /// cell and may fill the blank rows below it and the row with the end
++    /// mark `shellter:end` after them (so a program that drops trailing
++    /// blank lines keeps the room). A marker without the end mark right
++    /// after its blank rows does not count: it is not a complete block (it
++    /// is still streaming, cut off, or just text that mentions a marker). The placement is pinned to
++    /// the cell, so it scrolls with the text. Placements in the viewport
++    /// whose marker is gone are removed. Writes the IDs of markers without
++    /// an image into `missing` and returns their number.
++    export fn ghostty_surface_inline_images_sync(
++        surface: *Surface,
++        missing: [*]u32,
++        missing_cap: usize,
++    ) usize {
++        const core = &surface.core_surface;
++        core.renderer_state.mutex.lockUncancelable(global.io());
++        var changed = false;
++        const n = InlineImages.syncLocked(
++            core,
++            missing[0..missing_cap],
++            &changed,
++        );
++        core.renderer_state.mutex.unlock(global.io());
++        if (changed) core.renderer_thread.wakeup.notify() catch {};
++        return n;
++    }
++
++    const InlineImages = struct {
++        const prefix = "shellter://";
++        const end_mark = "shellter:end";
++        /// Inline placements have external placement IDs in this range. The
++        /// low 16 bits come from the marker's row in the screen (scrollback
++        /// included), so a placement keeps its ID while the text scrolls, and
++        /// two blocks for the same image (e.g. in a tool result and in the
++        /// reply) get a placement each.
++        const placement_base: u32 = 0x5E11_0000;
++        /// Most rows an inline image may take.
++        const max_rows: u32 = 200;
++        const max_markers = 64;
++
++        const ImageStorage = terminal.kitty.graphics.ImageStorage;
++
++        /// `pid` is the placement ID of a complete block, 0 for others.
++        const Marker = struct { pin: terminal.Pin, id: u32, pid: u32 = 0 };
++
++        fn isBlank(c: terminal.Cell) bool {
++            if (c.isEmpty()) return true;
++            const cp = c.codepoint();
++            return cp == 0 or cp == ' ';
++        }
++
++        /// Whether the row contains the end mark.
++        fn hasEnd(cells: []const terminal.Cell) bool {
++            if (cells.len < end_mark.len) return false;
++            var x: usize = 0;
++            outer: while (x + end_mark.len <= cells.len) : (x += 1) {
++                for (end_mark, 0..) |ch, i| {
++                    if (cells[x + i].codepoint() != ch) continue :outer;
++                }
++                return true;
++            }
++            return false;
++        }
++
++        /// The marker in a row: its column and image ID.
++        fn find(cells: []const terminal.Cell) ?struct { x: usize, id: u32 } {
++            if (cells.len < prefix.len + 1) return null;
++            var x: usize = 0;
++            outer: while (x + prefix.len < cells.len) : (x += 1) {
++                for (prefix, 0..) |ch, i| {
++                    if (cells[x + i].codepoint() != ch) continue :outer;
++                }
++                var id: u32 = 0;
++                var digits: usize = 0;
++                var i = x + prefix.len;
++                while (i < cells.len and digits < 8) : (i += 1) {
++                    const cp = cells[i].codepoint();
++                    const v: u32 = switch (cp) {
++                        '0'...'9' => cp - '0',
++                        'a'...'f' => cp - 'a' + 10,
++                        else => break,
++                    };
++                    id = id * 16 + v;
++                    digits += 1;
++                }
++                if (digits == 0 or id == 0) continue;
++                return .{ .x = x, .id = id };
++            }
++            return null;
++        }
++
++        fn key(id: u32, placement_id: u32) ImageStorage.PlacementKey {
++            return .{
++                .image_id = id,
++                .placement_id = .{ .tag = .external, .id = placement_id },
++            };
++        }
++
++        /// The image of the mask placements: one transparent pixel. Agents
++        /// get IDs of at most 28 bits, so this never is an agent's image.
++        const mask_id: u32 = 0xFFFF_FFFE;
++
++        fn ensureMask(core: *CoreSurface) bool {
++            const screen = core.renderer_state.terminal.screens.active;
++            if (screen.kitty_images.imageById(mask_id) != null) return true;
++            const data = core.alloc.dupe(u8, &.{ 0, 0, 0, 0 }) catch return false;
++            screen.kitty_images.addImage(global.io(), core.alloc, screen, .{
++                .id = mask_id,
++                .width = 1,
++                .height = 1,
++                .format = .rgba,
++                .data = .{ .complete = data },
++            }) catch {
++                core.alloc.free(data);
++                return false;
++            };
++            return true;
++        }
++
++        /// Adds or moves a placement, unless it is already there.
++        fn place(
++            core: *CoreSurface,
++            image_id: u32,
++            pid: u32,
++            at: terminal.Pin,
++            cols: u32,
++            rows: u32,
++            changed: *bool,
++        ) void {
++            const screen = core.renderer_state.terminal.screens.active;
++            const storage = &screen.kitty_images;
++            if (storage.placements.get(key(image_id, pid))) |old| {
++                if (old.location == .pin) {
++                    const op = old.location.pin.*;
++                    if (op.node == at.node and op.y == at.y and op.x == at.x and
++                        old.columns == cols and old.rows == rows) return;
++                }
++            }
++            const pin = screen.pages.trackPin(at) catch return;
++            const placement: ImageStorage.Placement = .{
++                .location = .{ .pin = pin },
++                .columns = cols,
++                .rows = rows,
++            };
++            storage.addPlacement(global.io(), core.alloc, screen, image_id, pid, placement) catch {
++                placement.deinit(screen);
++                return;
++            };
++            changed.* = true;
++        }
++
++        fn isInline(k: ImageStorage.PlacementKey) bool {
++            return k.placement_id.tag == .external and
++                k.placement_id.id & 0xFFFF_0000 == placement_base;
++        }
++
++        fn syncLocked(
++            core: *CoreSurface,
++            missing: []u32,
++            changed: *bool,
++        ) usize {
++            const io = global.io();
++            const t = core.renderer_state.terminal;
++            const screen = t.screens.active;
++            const storage = &screen.kitty_images;
++            if (t.cols == 0 or t.rows == 0) return 0;
++            const cell_w = t.width_px / t.cols;
++            const cell_h = t.height_px / t.rows;
++            if (cell_w == 0 or cell_h == 0) return 0;
++
++            // Find the markers in the viewport.
++            var markers: [max_markers]Marker = undefined;
++            var count: usize = 0;
++            var y: u32 = 0;
++            while (y < t.rows and count < max_markers) : (y += 1) {
++                const row = screen.pages.pin(.{ .viewport = .{ .x = 0, .y = y } }) orelse continue;
++                const m = find(row.cells(.all)) orelse continue;
++                var p = row;
++                p.x = @intCast(m.x);
++                markers[count] = .{ .pin = p, .id = m.id };
++                count += 1;
++            }
++
++            // Place the images.
++            var n_missing: usize = 0;
++            for (markers[0..count]) |*m| {
++                // Room: the marker row, the blank rows below it, and the row
++                // with the end mark. No end mark: not a complete block.
++                var avail_rows: u32 = 1;
++                var complete = false;
++                var p = m.pin;
++                p.x = 0;
++                while (avail_rows < max_rows) {
++                    p = p.down(1) orelse break;
++                    const cells = p.cells(.all);
++                    const blank = for (cells) |c| {
++                        if (!isBlank(c)) break false;
++                    } else true;
++                    if (!blank) {
++                        if (hasEnd(cells)) {
++                            avail_rows += 1;
++                            complete = true;
++                        }
++                        break;
++                    }
++                    avail_rows += 1;
++                }
++                if (!complete) continue;
++
++                const img = storage.imageById(m.id) orelse {
++                    for (missing[0..n_missing]) |id| {
++                        if (id == m.id) break;
++                    } else if (n_missing < missing.len) {
++                        missing[n_missing] = m.id;
++                        n_missing += 1;
++                    }
++                    continue;
++                };
++                if (img.width == 0 or img.height == 0) continue;
++                const avail_cols: u32 = t.cols - m.pin.x;
++
++                // The natural size when it fits, else made smaller to fit
++                // the room. Only one of columns and rows is set (or none),
++                // so the image keeps its aspect ratio: with both set, it
++                // would be stretched to whole cells.
++                const max_w: u64 = @as(u64, avail_cols) * cell_w;
++                const max_h: u64 = @as(u64, avail_rows) * cell_h;
++                var cols: u32 = 0;
++                var rows: u32 = 0;
++                if (img.width > max_w or img.height > max_h) {
++                    // Height when made as wide as the room.
++                    const h_at_max_w: u64 = @as(u64, img.height) * max_w / img.width;
++                    if (h_at_max_w <= max_h) cols = avail_cols else rows = avail_rows;
++                }
++
++                const screen_pt = screen.pages.pointFromPin(.screen, m.pin) orelse continue;
++                const pid = placement_base | (screen_pt.coord().y & 0xFFFF);
++                m.pid = pid;
++                place(core, m.id, pid, m.pin, cols, rows, changed);
++
++                // The mask: a transparent placement over the whole block, so
++                // that the renderer hides its text (the end mark too) also
++                // when the image is smaller than the block.
++                if (ensureMask(core)) place(core, mask_id, pid, m.pin, avail_cols, avail_rows, changed);
++            }
++
++            // Remove placements in the viewport whose marker is gone.
++            var stale: [max_markers]ImageStorage.PlacementKey = undefined;
++            var n_stale: usize = 0;
++            var it = storage.placements.iterator();
++            while (it.next()) |entry| {
++                const k = entry.key_ptr.*;
++                if (!isInline(k)) continue;
++                const pin = switch (entry.value_ptr.location) {
++                    .pin => |pin| pin,
++                    else => continue,
++                };
++                const keep = keep: {
++                    if (pin.garbage) break :keep false;
++                    const pt = screen.pages.pointFromPin(.viewport, pin.*) orelse break :keep true;
++                    if (pt.coord().y >= t.rows) break :keep true;
++                    for (markers[0..count]) |m| {
++                        // The placement ID too: after a reflow the marker can
++                        // be in another screen row, with a new placement.
++                        if ((m.id == k.image_id or k.image_id == mask_id) and
++                            m.pid == k.placement_id.id and m.pin.node == pin.node and
++                            m.pin.y == pin.y and m.pin.x == pin.x) break :keep true;
++                    }
++                    break :keep false;
++                };
++                if (!keep and n_stale < stale.len) {
++                    stale[n_stale] = k;
++                    n_stale += 1;
++                }
++            }
++            for (stale[0..n_stale]) |k| {
++                if (storage.removePlacementByKey(io, screen, k)) changed.* = true;
++            }
++
++            return n_missing;
++        }
++    };
++
+     /// Tell the surface that it needs to schedule a render
+     export fn ghostty_surface_refresh(surface: *Surface) void {
+         surface.refresh();
+diff --git a/src/renderer/generic.zig b/src/renderer/generic.zig
+index 8b44ba1af..3310229dc 100644
+--- a/src/renderer/generic.zig
++++ b/src/renderer/generic.zig
+@@ -185,6 +185,10 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+         /// when a program places an image.
+         images_rebuilt: bool = false,
+ 
++        /// The cells under inline images (see `InlineHide`) in the last
++        /// frame. A change rebuilds all rows.
++        inline_hide: InlineHide = .{},
++
+         /// The current GPU uniform values.
+         uniforms: shaderpkg.Uniforms,
+ 
+@@ -2650,7 +2654,14 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                 self.uniforms.grid_size = .{ new_size.columns, new_size.rows };
+             }
+ 
+-            const rebuild = state.dirty == .full or grid_size_diff;
++            // The text under an inline image (a Kitty placement of the
++            // embedder, see `InlineHide`) is not drawn: the image can
++            // then be transparent and show the terminal background.
++            const inline_hide: InlineHide = .from(state);
++            const inline_changed = !inline_hide.eql(&self.inline_hide);
++            self.inline_hide = inline_hide;
++
++            const rebuild = state.dirty == .full or grid_size_diff or inline_changed;
+             if (rebuild) {
+                 // If we are doing a full rebuild, then we clear the entire cell buffer.
+                 self.cells.reset();
+@@ -2739,6 +2750,20 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                 // Unmark the dirty state in our render state.
+                 dirty.* = false;
+ 
++                // Hide the text under inline images for this row: blank
++                // the codepoints while the row is built, then put them back.
++                var saved: [InlineHide.max_cols]terminal.page.Cell = undefined;
++                const hidden = inline_hide.columns(y, @intCast(cells.len));
++                const raws = cells.items(.raw);
++                for (hidden.start..hidden.end) |x| {
++                    saved[x - hidden.start] = raws[x];
++                    raws[x].content_tag = .codepoint;
++                    raws[x].content = .{ .codepoint = .{ .data = 0 } };
++                }
++                defer for (hidden.start..hidden.end) |x| {
++                    raws[x] = saved[x - hidden.start];
++                };
++
+                 self.rebuildRow(
+                     y,
+                     row,
+@@ -3691,3 +3716,55 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+         }
+     };
+ }
++
++/// The cells under inline images: Kitty placements of the embedder,
++/// which have an external placement ID from 0x5E11_0000 to 0x5E11_FFFF
++/// (see `InlineImages` in apprt/embedded.zig). Their text is a marker
++/// that the image replaces.
++const InlineHide = struct {
++    const max = 64;
++    const max_cols = 1024;
++
++    const Rect = struct { x: i32, y: i32, cols: u32, rows: u32 };
++
++    rects: [max]Rect = undefined,
++    len: usize = 0,
++
++    fn from(state: *const terminal.RenderState) InlineHide {
++        var out: InlineHide = .{};
++        var it = state.imagePlacementIterator();
++        while (it.next()) |p| {
++            const k = switch (p.protocol) {
++                .kitty => |k| k,
++            };
++            if (k.kind == .virtual) continue;
++            if (k.placement_id & 0xFFFF_0000 != 0x5E11_0000) continue;
++            if (out.len == max) break;
++            out.rects[out.len] = .{ .x = p.x, .y = p.y, .cols = p.cols, .rows = p.rows };
++            out.len += 1;
++        }
++        return out;
++    }
++
++    fn eql(a: *const InlineHide, b: *const InlineHide) bool {
++        if (a.len != b.len) return false;
++        for (a.rects[0..a.len], b.rects[0..b.len]) |x, y| {
++            if (!std.meta.eql(x, y)) return false;
++        }
++        return true;
++    }
++
++    /// The columns to hide in viewport row `y` (one range: an image on
++    /// the left of the row wins over a second image in the same row).
++    fn columns(self: *const InlineHide, y: u32, cols: u32) struct { start: usize, end: usize } {
++        const yi: i64 = y;
++        for (self.rects[0..self.len]) |r| {
++            if (yi < r.y or yi >= @as(i64, r.y) + r.rows) continue;
++            const start: i64 = @max(0, r.x);
++            const end: i64 = @min(@as(i64, cols), @as(i64, r.x) + r.cols, @as(i64, start) + max_cols);
++            if (end <= start) continue;
++            return .{ .start = @intCast(start), .end = @intCast(end) };
++        }
++        return .{ .start = 0, .end = 0 };
++    }
++};
+diff --git a/src/terminal/kitty/graphics_storage.zig b/src/terminal/kitty/graphics_storage.zig
+index e6d2e0a1e..25f718c2b 100644
+--- a/src/terminal/kitty/graphics_storage.zig
++++ b/src/terminal/kitty/graphics_storage.zig
+@@ -817,6 +817,22 @@ pub const ImageStorage = struct {
+         }
+     }
+ 
++    /// Remove one placement by its key, with the relative placements that
++    /// hang on it. Returns false if there is no such placement. Used by
++    /// Shellter's inline images.
++    pub fn removePlacementByKey(
++        self: *ImageStorage,
++        io: std.Io,
++        s: *terminal.Screen,
++        key: PlacementKey,
++    ) bool {
++        const entry = self.placements.getEntry(key) orelse return false;
++        self.removePlacement(s, entry);
++        _ = self.removeOrphans(s, null);
++        self.markMutated(io);
++        return true;
++    }
++
+     /// Remove a placement by its map entry, releasing any tracked pin
+     /// and keeping the image's placement count in sync. The entry must
+     /// point into the placements map (via iteration or getEntry).
