@@ -16,6 +16,7 @@ final class TerminalView: NSView {
     /// (see AgentText). Copy Raw Text copies it as it is.
     var cleansCopiedText: () -> Bool = { false }
     let search = TerminalSearch()
+    let pin = TerminalPin()
 
     private var markedText = NSMutableAttributedString()
     private var keyTextAccumulator: [String]?
@@ -752,6 +753,12 @@ final class TerminalView: NSView {
             if cleansCopiedText() {
                 menu.addItem(withTitle: "Copy Raw Text", action: #selector(copyRawText(_:)), keyEquivalent: "")
             }
+            let pinItem = menu.addItem(withTitle: "Pin to Top", action: #selector(pinSelection(_:)), keyEquivalent: "")
+            pinItem.image = NSImage(systemSymbolName: "pin", accessibilityDescription: nil)
+        }
+        if pin.lines != nil {
+            let unpinItem = menu.addItem(withTitle: "Unpin", action: #selector(unpin(_:)), keyEquivalent: "")
+            unpinItem.image = NSImage(systemSymbolName: "pin.slash", accessibilityDescription: nil)
         }
         menu.addItem(withTitle: "Paste", action: #selector(paste(_:)), keyEquivalent: "")
         menu.addItem(.separator())

@@ -7,6 +7,9 @@ final class TerminalContainerController: NSViewController {
     /// The find bar of the shown terminal, at the top right.
     private var searchHost: NSHostingView<AnyView>?
     private var searchVisible: AnyCancellable?
+    /// The pin of the shown terminal, at the top.
+    private var pinView: PinView?
+    private var pinLines: AnyCancellable?
 
     override func loadView() {
         let v = NSView()
@@ -19,7 +22,7 @@ final class TerminalContainerController: NSViewController {
         guard terminal.superview !== view else { return }
         terminal.frame = view.bounds
         terminal.autoresizingMask = [.width, .height]
-        view.addSubview(terminal, positioned: .below, relativeTo: searchHost)
+        view.addSubview(terminal, positioned: .below, relativeTo: pinView ?? searchHost)
         terminal.setVisible(false)
     }
 
@@ -29,6 +32,8 @@ final class TerminalContainerController: NSViewController {
             t.setVisible(t === terminal)
         }
         showSearchBar(of: terminal)
+        showPin(of: terminal)
+        Self.applyDemoPinnedText(to: terminal)
         if !terminal.search.visible { focus(terminal) }
     }
 
@@ -46,6 +51,65 @@ final class TerminalContainerController: NSViewController {
                 host.isHidden = !visible
                 self?.layoutSearchBar()
             }
+    }
+
+    private static var demoPinnedTextApplied = false
+
+    /// For screenshots of the demo setup: SHELLTER_DEMO_PINNED_TEXT names a file with text (with
+    /// SGR colors) that the first shown terminal pins, as if the user had selected it.
+    private static func applyDemoPinnedText(to terminal: TerminalView) {
+        guard !demoPinnedTextApplied, let path = ProcessInfo.processInfo.environment["SHELLTER_DEMO_PINNED_TEXT"],
+              let vt = try? String(contentsOfFile: path, encoding: .utf8) else { return }
+        demoPinnedTextApplied = true
+        // After the program in the tab has drawn its screen.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak terminal] in
+            terminal?.pin.lines = PinnedText.make(vt: vt)
+        }
+    }
+
+    private func showPin(of terminal: TerminalView) {
+        pinLines = terminal.pin.$lines
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self, weak terminal] lines in
+                guard let self, let terminal else { return }
+                guard let lines else {
+                    self.pinView?.removeFromSuperview()
+                    self.pinView = nil
+                    return
+                }
+                if let pin = self.pinView, pin.owner === terminal {
+                    pin.update(appearance: terminal.pinAppearance)
+                    pin.update(lines: lines)
+                } else {
+                    self.pinView?.removeFromSuperview()
+                    let pin = PinView(lines: lines, appearance: terminal.pinAppearance)
+                    pin.owner = terminal
+                    pin.onUnpin = { [weak terminal] in terminal?.unpin(nil) }
+                    pin.forwardScroll = { [weak terminal] in terminal?.scrollWheel(with: $0) }
+                    pin.forwardKey = { [weak self, weak terminal] event in
+                        guard let terminal else { return }
+                        self?.view.window?.makeFirstResponder(terminal)
+                        terminal.keyDown(with: event)
+                    }
+                    self.view.addSubview(pin, positioned: .below, relativeTo: self.searchHost)
+                    self.pinView = pin
+                }
+                self.layoutPin()
+            }
+    }
+
+    private func layoutPin() {
+        guard let pin = pinView else { return }
+        if let terminal = pin.owner as? TerminalView { pin.update(appearance: terminal.pinAppearance) }
+        let b = view.bounds
+        let panel = min(pin.panelHeight(width: b.width), (b.height * 0.45).rounded())
+        let height = panel + PinView.shadowHeight
+        pin.frame = NSRect(x: 0, y: b.maxY - height, width: b.width, height: height)
+    }
+
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        layoutPin()
     }
 
     private func layoutSearchBar() {
@@ -357,6 +421,11 @@ final class ShellterWindow: NSWindow {
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .leftMouseDown:
+            // The pin's close button and text lie partly under the title bar too.
+            if let hit = pinViewUnderTitlebar(event) {
+                hit.mouseDown(with: event)
+                return
+            }
             if let t = terminalUnderTitlebar(event) {
                 // The padding above the first row moves the window, as a title bar does.
                 if t.isWindowDragArea(event.locationInWindow) {
@@ -391,6 +460,16 @@ final class ShellterWindow: NSWindow {
         case "None": break
         default: performZoom(nil)
         }
+    }
+
+    /// The view of a pin under the title bar that a click hits.
+    private func pinViewUnderTitlebar(_ event: NSEvent) -> NSView? {
+        let p = event.locationInWindow
+        guard p.y >= contentLayoutRect.maxY, let content = contentView,
+              let hit = content.hitTest(content.superview?.convert(p, from: nil) ?? p) else { return nil }
+        var v: NSView? = hit
+        while let cur = v, !(cur is PinView) { v = cur.superview }
+        return v == nil ? nil : hit
     }
 
     private func terminalUnderTitlebar(_ event: NSEvent) -> TerminalView? {

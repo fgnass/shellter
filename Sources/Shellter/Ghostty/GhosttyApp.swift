@@ -462,12 +462,23 @@ final class GhosttyApp {
         }
     }
 
+    /// While set, a copy to the standard clipboard goes here instead. Ghostty copies in
+    /// the binding action call, so a caller sets it, performs the binding and clears it.
+    static var clipboardCapture: ((String) -> Void)?
+
     static func writeClipboard(
         location: ghostty_clipboard_e,
         content: UnsafePointer<ghostty_clipboard_content_s>,
         len: Int
     ) {
         guard len > 0, let pb = pasteboard(location) else { return }
+        if let capture = clipboardCapture, location == GHOSTTY_CLIPBOARD_STANDARD {
+            for i in 0..<len where String(cString: content[i].mime) == "text/plain" {
+                let e = content[i]
+                capture(String(decoding: UnsafeRawBufferPointer(start: e.data, count: e.len), as: UTF8.self))
+                return
+            }
+        }
         var items: [(NSPasteboard.PasteboardType, Data)] = []
         for i in 0..<len {
             let e = content[i]
