@@ -31,7 +31,8 @@ enum LinkTarget {
     /// several lines itself, with a line break and an indent (Claude Code does this). The
     /// terminal then sees only the part on one line, and that part can even be an existing
     /// folder higher up. So the parts on the lines before and after are joined to it, and
-    /// the longest form that exists wins. Without one, the link is used as it is.
+    /// the longest form that exists wins. Without one, there is no target: the context menu
+    /// then offers no Open or Reveal in Finder that would do nothing.
     ///
     /// The terminal's link can be longer than the path: it allows spaces, so "~/a && X=/b"
     /// is one link. `word` is the word under the mouse; a path found from it comes first.
@@ -49,7 +50,7 @@ enum LinkTarget {
         if let word, !word.isEmpty, link.contains(word) || word.contains(link), let found = existing(word) {
             return found
         }
-        return existing(link) ?? plain
+        return existing(link)
     }
 
     /// A file path with spaces around `word`, for a click where the terminal found no link:

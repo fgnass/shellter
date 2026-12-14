@@ -59,8 +59,14 @@ final class LinkTargetTests: XCTestCase {
                        "/tmp/notes.md")
     }
 
-    func testUnknownPathStaysAsItIs() {
-        XCTAssertEqual(resolve("/tmp/missing", ["/tmp/missing", "  more"], existing: []), "/tmp/missing")
+    func testPathThatDoesNotExistHasNoTarget() {
+        XCTAssertNil(resolve("/tmp/missing", ["/tmp/missing", "  more"], existing: []))
+        XCTAssertNil(resolve("src/missing.ts:12", ["see src/missing.ts:12"], existing: []))
+    }
+
+    func testWebLinkNeedsNoFile() {
+        XCTAssertEqual(LinkTarget.resolve("https://example.com/a", cwd: "/work/app", lines: [], home: "/Users/me",
+                                          exists: { _ in false })?.absoluteString, "https://example.com/a")
     }
 
     func testTheWordUnderTheMouseComesFirst() {
