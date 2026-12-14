@@ -195,7 +195,7 @@ final class IconResolver {
     }
 
     private static let brandDirs: Set<String> = [
-        "logo", "logos", "brand", "branding", "brand-assets", "icon", "icons", "identity",
+        "logo", "logos", "brand", "branding", "brand-assets", "identity",
     ]
     private static let imageExtensions: Set<String> = ["svg", "png", "icns", "ico", "pdf"]
 
