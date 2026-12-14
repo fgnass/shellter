@@ -92,9 +92,16 @@ enum ProcessInspector {
     }
 
     /// "/Applications/X.app/Contents/MacOS/X" → "/Applications/X.app".
+    /// Only the executable of an app counts, not a tool in a bundle (e.g. the git in
+    /// Xcode's toolchain is no Xcode). A helper app in the Frameworks or Helpers of an
+    /// app belongs to that app.
     static func appBundle(of path: String) -> String? {
-        guard let r = path.range(of: ".app/Contents/") else { return nil }
-        return String(path[..<r.lowerBound]) + ".app"
+        guard let r = path.range(of: ".app/Contents/MacOS/", options: .backwards) else { return nil }
+        let bundle = String(path[..<r.lowerBound]) + ".app"
+        for marker in [".app/Contents/Frameworks/", ".app/Contents/Helpers/"] {
+            if let o = bundle.range(of: marker) { return String(bundle[..<o.lowerBound]) + ".app" }
+        }
+        return bundle
     }
 
     static func allPIDs() -> [pid_t] {

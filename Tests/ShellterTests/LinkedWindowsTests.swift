@@ -9,6 +9,16 @@ final class LinkedWindowsTests: XCTestCase {
         XCTAssertNil(ProcessInspector.appBundle(of: "/opt/homebrew/bin/node"))
     }
 
+    func testToolInsideAppBundleIsNoApp() {
+        XCTAssertNil(ProcessInspector.appBundle(of: "/Applications/Builder.app/Contents/Developer/usr/bin/vcs"))
+        XCTAssertEqual(ProcessInspector.appBundle(
+            of: "/Applications/Builder.app/Contents/Developer/Lang.framework/Resources/Lang.app/Contents/MacOS/Lang"),
+            "/Applications/Builder.app/Contents/Developer/Lang.framework/Resources/Lang.app")
+        XCTAssertEqual(ProcessInspector.appBundle(
+            of: "/Applications/Y.app/Contents/Frameworks/Y.framework/Versions/A/Helpers/Y Helper.app/Contents/MacOS/Y Helper"),
+            "/Applications/Y.app")
+    }
+
     func testDeepestFolderWins() {
         let root = UUID(), sub = UUID()
         let w = LinkedWindows.DocumentWindow(pid: 1, appName: "Deck", path: "/p/slides/a.pptx")
