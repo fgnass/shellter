@@ -65,8 +65,8 @@
     </div>
 
     <figure class="hero-fig">
-      <img class="shot" src="assets/img/shot-hero.jpg" width="2640" height="1400" fetchpriority="high" alt="The Shellter window on a desktop, with the floating glass sidebar: on the left three projects with their tabs on lines in the project color. The first project has two uncommitted changes and one commit to push. In it, a coding agent works on a task (spinner), a dev server runs on port 5174, and Habitab, the agent's browser, is listed below. In the second project, Codex waits for an answer (bell). On the right, the agent's work in the terminal.">
-      <figcaption>Three projects in one window. In the first, an agent works. In the second, an agent waits for you.</figcaption>
+      <img class="shot" src="assets/img/shot-hero.jpg" width="2640" height="1400" fetchpriority="high" alt="The Shellter window on a desktop, with the floating glass sidebar: on the left three projects with their tabs on lines in the project color. The first project has two uncommitted changes and one commit to push. In it, a coding agent works on a task (spinner), a dev server runs on port 5174, and Habitab, the agent's browser, is listed below. In the second project, Codex waits for an answer (bell). On the right, the agent's answer shows a line chart of the checkout latency, which jumps at a deploy, and the agent now runs the tests of its fix.">
+      <figcaption>Three projects in one window. In the first, an agent works, and its answer shows <a href="#graphics">a chart</a>. In the second, an agent waits for you.</figcaption>
     </figure>
   </section>
 
@@ -154,27 +154,32 @@
         <li>A web link opens in your browser.</li>
       </ul>
     </div>
-    <div class="sec-demo path-demo">
-      <div class="copy-card">
-        <span class="copy-label">In the terminal</span>
-<pre class="copy-term">⏺ The report is ready:
-  <u>~/code/webshop/reports/2026-11/checkout-</u>
-  <u>totals.pdf</u>
+    <figure class="sec-demo">
+      <img class="shot" src="assets/img/shot-paths.jpg" width="1530" height="780" loading="lazy" decoding="async" alt="Part of an answer of Claude Code in Shellter: the report is ready at reports/checkout-totals.pdf. A right-click on the path opens a menu with Quick Look, Open, Reveal in Finder and Copy Path, followed by Copy, Copy Raw Text, Paste and Select All.">
+      <figcaption class="note">A right-click on a path that the agent wrote.</figcaption>
+    </figure>
+  </section>
 
-  It compares the totals before and after
-  the fix.</pre>
-      </div>
-      <ul class="ctx" aria-label="Context menu of the path">
-        <li class="on">Quick Look<kbd>Click</kbd></li>
-        <li>Open</li>
-        <li>Reveal in Finder</li>
-        <li class="sep">Copy Path</li>
+  <!-- INLINE IMAGES -->
+  <section class="sec sec-flip" id="graphics" aria-labelledby="h-graphics">
+    <div class="sec-copy">
+      <p class="kicker">Pictures in the answer</p>
+      <h2 id="h-graphics">Your agent writes HTML. You see a picture.</h2>
+      <p>Some answers are easier to read as a picture: a chart, a diagram, a table, a quick sketch of a layout. Your agent can write it as a small HTML page. Shellter draws the page as an image and shows it in the agent's answer, in the font, size and colors of your terminal.</p>
+      <ul class="points">
+        <li>Shellter gives your agents one more tool, through a small MCP server. Turn it on for Claude Code, Codex, OpenCode, Pi or Antigravity in Settings → Agents.</li>
+        <li>The image is static: no clicks, no animation. It stays with its text when you scroll.</li>
+        <li>In other terminals, the agent does not get the tool. Its answers stay plain text.</li>
       </ul>
     </div>
+    <figure class="sec-demo">
+      <img class="shot" src="assets/img/shot-graphics.jpg" width="1540" height="900" loading="lazy" decoding="async" alt="Part of an answer of Claude Code in Shellter: it changed src/shop/deposit.ts and the tests pass. Below the text, a diagram compares the checkout before and after the fix: before, twelve red arrows go from checkout to postgres, at p95 640 ms. After, one green arrow, at p95 190 ms.">
+      <figcaption class="note">The agent wrote the diagram as HTML. Shellter shows it as an image between the lines of the answer.</figcaption>
+    </figure>
   </section>
 
   <!-- LOOKS -->
-  <section class="sec sec-flip" id="looks" aria-labelledby="h-looks">
+  <section class="sec" id="looks" aria-labelledby="h-looks">
     <div class="sec-copy">
       <p class="kicker">Fonts and themes</p>
       <h2 id="h-looks">Make it yours. The sidebar follows.</h2>
@@ -192,7 +197,7 @@
   </section>
 
   <!-- COPY -->
-  <section class="sec" id="copy" aria-labelledby="h-copy">
+  <section class="sec sec-flip" id="copy" aria-labelledby="h-copy">
     <div class="sec-copy">
       <p class="kicker">Copy and paste</p>
       <h2 id="h-copy">Copy from an agent. Paste clean text.</h2>
@@ -230,7 +235,7 @@ Hi Sam, the new server is ready. Could you check two reports on Friday before we
   </section>
 
   <!-- COMPACT MODE -->
-  <section class="sec sec-flip" id="compact" aria-labelledby="h-compact">
+  <section class="sec" id="compact" aria-labelledby="h-compact">
     <div class="sec-copy">
       <p class="kicker">Compact Mode</p>
       <h2 id="h-compact">Talk to your agent. Keep the screen free.</h2>
@@ -252,12 +257,16 @@ Hi Sam, the new server is ready. Could you check two reports on Friday before we
     <div class="sec-copy">
       <p class="kicker">Compare</p>
       <h2 id="h-compare">How Shellter compares to other tools</h2>
-      <p>All three are good tools. Shellter has a smaller job: a normal terminal that keeps your projects in order.</p>
+      <p>All of them are good tools. Shellter has a smaller job: a normal Mac terminal that is a good home for your coding agents and keeps your projects in order.</p>
     </div>
     <div class="vs-list">
       <details class="vs">
         <summary><b>Ghostty</b><span>A fast, native terminal for macOS and Linux, with tabs at the top and splits.</span></summary>
         <p>Shellter uses the same terminal engine, libghostty, and reads your Ghostty config. It adds what a tab bar cannot show: tabs grouped by project, their status and the windows that belong to them. Shellter has no splits.</p>
+      </details>
+      <details class="vs">
+        <summary><b>Rex</b><span>A new terminal and multiplexer on libghostty that makes every machine feel like localhost.</span></summary>
+        <p>Rex runs your sessions on a Rex server, on your Mac or on a remote machine, and you open them from your Mac, iPhone or iPad. It adds splits, SSH and Tailscale, port forwarding and a CLI that agents can use to control panes. Shellter does not multiplex. It is only a terminal on your Mac: each agent CLI runs in its own tab, grouped by project, and Shellter shows when it needs you. <a href="https://www.superlogical.com/rex">Rex by Superlogical</a></p>
       </details>
       <details class="vs">
         <summary><b>cmux</b><span>Also built on libghostty, with vertical tabs and a full workspace for coding agents.</span></summary>
