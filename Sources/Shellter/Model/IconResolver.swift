@@ -231,7 +231,10 @@ final class IconResolver {
 
     private static func loadImage(_ url: URL) -> NSImage? {
         if url.pathExtension == "icon" { return IconComposerRenderer.render(url) }
-        guard let img = NSImage(contentsOf: url), img.isValid, img.size.width > 0 else { return nil }
+        // Read the bytes: `NSImage(contentsOf:)` may return an image that AppKit cached for the
+        // path, so a replaced icon file would keep showing the old image.
+        let img = (try? Data(contentsOf: url)).flatMap { NSImage(data: $0) } ?? NSImage(contentsOf: url)
+        guard let img, img.isValid, img.size.width > 0 else { return nil }
         return img
     }
 
@@ -352,10 +355,13 @@ final class IconResolver {
         let px = data.bindMemory(to: UInt8.self, capacity: n * n * 4)
 
         var opaque = 0, dark = 0, light = 0
+        var minX = n, maxX = -1, minY = n, maxY = -1
         for i in 0..<(n * n) {
             let a = Double(px[i * 4 + 3]) / 255
             guard a > 0.5 else { continue }
             opaque += 1
+            minX = min(minX, i % n); maxX = max(maxX, i % n)
+            minY = min(minY, i / n); maxY = max(maxY, i / n)
             // Premultiplied: divide by alpha for the color of the pixel.
             let l = (0.2126 * Double(px[i * 4]) + 0.7152 * Double(px[i * 4 + 1])
                      + 0.0722 * Double(px[i * 4 + 2])) / 255 / a
@@ -363,6 +369,9 @@ final class IconResolver {
         }
         // A shape that fills most of its square (an app icon, a badge) brings its own background.
         guard opaque > 0, Double(opaque) / Double(n * n) < 0.6 else { return nil }
+        // An app icon has a margin around it, but its shape is solid: it fills its own bounding box.
+        let box = (maxX - minX + 1) * (maxY - minY + 1)
+        guard Double(opaque) / Double(box) < 0.75 else { return nil }
         if Double(dark) / Double(opaque) >= 0.6 { return .dark }
         if Double(light) / Double(opaque) >= 0.85 { return .light }
         return nil
