@@ -45,6 +45,13 @@ final class TerminalView: NSView {
         cfg.userdata = Unmanaged.passUnretained(self).toOpaque()
         cfg.scale_factor = Double(NSScreen.main?.backingScaleFactor ?? 2)
         cfg.context = GHOSTTY_SURFACE_CONTEXT_TAB
+        // The shell (or the zmx client) starts in this size. Without it, libghostty starts
+        // the PTY in 800 x 600 pixels and a zmx client that reads the size before the
+        // resize arrives attaches narrow, so the program in it draws narrow.
+        if frame.width > 0, frame.height > 0 {
+            cfg.width_px = UInt32(frame.width * cfg.scale_factor)
+            cfg.height_px = UInt32(frame.height * cfg.scale_factor)
+        }
 
         let wd = workingDirectory.flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil }
         // C strings for the env vars; they must live until ghostty_surface_new returns.
@@ -72,12 +79,6 @@ final class TerminalView: NSView {
             }
         }
         if surface == nil { NSLog("Shellter: ghostty_surface_new failed") }
-        // Tell libghostty the real size right away. Its default is 800 x 600 points; a zmx
-        // client that attached with that size would make the running program draw narrow.
-        if let surface, frame.width > 0, frame.height > 0 {
-            ghostty_surface_set_size(surface, UInt32(frame.width * cfg.scale_factor),
-                                     UInt32(frame.height * cfg.scale_factor))
-        }
         registerForDrops()
     }
 

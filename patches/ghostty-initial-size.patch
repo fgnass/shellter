@@ -1,0 +1,42 @@
+diff --git a/include/ghostty.h b/include/ghostty.h
+index 439195c75..54f8cd4c4 100644
+--- a/include/ghostty.h
++++ b/include/ghostty.h
+@@ -534,6 +534,8 @@ typedef struct {
+   const char* GHOSTTY_NULLABLE initial_input;
+   bool wait_after_command;
+   ghostty_surface_context_e context;
++  uint32_t width_px;
++  uint32_t height_px;
+ } ghostty_surface_config_s;
+ 
+ typedef struct {
+diff --git a/src/apprt/embedded.zig b/src/apprt/embedded.zig
+index 75fb7c87b..d09114b00 100644
+--- a/src/apprt/embedded.zig
++++ b/src/apprt/embedded.zig
+@@ -661,6 +661,12 @@ pub const Surface = struct {
+ 
+         /// Context for the new surface
+         context: apprt.surface.NewSurfaceContext = .window,
++
++        /// The initial size of the surface in pixels. If 0, 800 x 600 is used.
++        /// The command starts in this size, so a program that reads the size
++        /// only once at startup sees the real size and not the default.
++        width_px: u32 = 0,
++        height_px: u32 = 0,
+     };
+ 
+     pub fn init(self: *Surface, app: *App, opts: Options) !void {
+@@ -673,7 +679,10 @@ pub const Surface = struct {
+                 .x = @floatCast(opts.scale_factor),
+                 .y = @floatCast(opts.scale_factor),
+             },
+-            .size = .{ .width = 800, .height = 600 },
++            .size = if (opts.width_px > 0 and opts.height_px > 0)
++                .{ .width = opts.width_px, .height = opts.height_px }
++            else
++                .{ .width = 800, .height = 600 },
+             .cursor_pos = .{ .x = -1, .y = -1 },
+         };
+ 
