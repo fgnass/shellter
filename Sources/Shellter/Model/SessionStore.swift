@@ -180,6 +180,29 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         if let last { selectedID = last.id }
     }
 
+    /// Opens files from Finder or `open -a Shellter`: a script runs in a new tab (see `ScriptFile`), a
+    /// folder or another file opens a tab in its folder. Returns false when nothing opened.
+    @discardableResult
+    func open(_ urls: [URL]) -> Bool {
+        var folders: [URL] = []
+        var opened = false
+        for url in urls where url.isFileURL {
+            if ScriptFile.isScript(url) {
+                guard !ScriptFile.isQuarantined(url), FileManager.default.isExecutableFile(atPath: url.path) else { continue }
+                newTab(cwd: ScriptFile.directory(of: url), input: Shell.quote(url.path) + "\n")
+                opened = true
+            } else {
+                folders.append(url)
+            }
+        }
+        if !folders.isEmpty {
+            let before = sessions.count
+            openDirectories(folders)
+            opened = opened || sessions.count > before
+        }
+        return opened
+    }
+
     private func add(_ s: Session) {
         sessions.append(s)
         // The window creates the terminal now (hidden, in its final size), so hidden tabs

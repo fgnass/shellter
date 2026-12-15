@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var keyMonitor: Any?
     private var termSource: DispatchSourceSignal?
     private var inlineImageServer: InlineImageServer?
+    /// Files to open that came before the tabs were restored.
+    private var pendingOpen: [URL]? = []
 
     static func main() {
         // `Shellter --mcp`: the MCP server for inline images (see InlineImageMCP), no app.
@@ -45,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return self.switcher.handle(event, in: window) ? nil : event
         }
         store.start()
+        if let urls = pendingOpen, !urls.isEmpty { store.open(urls) }
+        pendingOpen = nil
         let server = InlineImageServer(store: store)
         server.start()
         inlineImageServer = server
@@ -83,6 +87,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if windowController?.isCompact == true { windowController?.exitCompact() }
         else { windowController?.showWindow(nil) }
         return true
+    }
+
+    /// Folders and scripts from Finder or `open -a Shellter <file>`. At launch they come before
+    /// `applicationDidFinishLaunching` and wait for the restored tabs.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        if pendingOpen != nil { pendingOpen!.append(contentsOf: urls); return }
+        guard store.open(urls) else { NSSound.beep(); return }
+        if windowController?.isCompact == true { windowController?.exitCompact() }
+        windowController?.showWindow(nil)
+        windowController?.showSelected()
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

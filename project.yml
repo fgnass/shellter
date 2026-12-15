@@ -78,6 +78,7 @@ targets:
       - path: Sources/Shellter/Model/LinkedWindows.swift
       - path: Sources/Shellter/Model/PortClassifier.swift
       - path: Sources/Shellter/Model/Shell.swift
+      - path: Sources/Shellter/Model/ScriptFile.swift
       - path: Sources/Shellter/Model/AgentText.swift
       - path: Sources/Shellter/Model/PinnedText.swift
       - path: Sources/Shellter/Model/Reorder.swift
