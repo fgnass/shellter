@@ -50,6 +50,10 @@ if [[ "$MODE" == release ]]; then
   rm -f build/Shellter.zip
   ditto -c -k --keepParent "$APP" build/Shellter.zip
   echo "Wrote build/Shellter.zip" >&2
+  # The zip is the release. Remove the app from Launch Services, so that Finder and
+  # `open -a Shellter` do not pick it in place of the Debug build (same bundle ID).
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
+    -u "$APP" 2>/dev/null || true
 fi
 
 echo "$ROOT/$APP"
