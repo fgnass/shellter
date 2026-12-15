@@ -27,6 +27,26 @@ enum LinkTarget {
         return URL(fileURLWithPath: path)
     }
 
+    /// A line, and maybe a column, in a file.
+    struct Position: Equatable {
+        let line: Int
+        let column: Int?
+    }
+
+    /// The line and column at the end of `link` ("main.swift:12:5"), which `url(for:)`
+    /// removes from the path of `file`. Nil when the path of `file` itself ends with them.
+    static func position(in link: String, file: URL) -> Position? {
+        for form in trimmedForms(link.trimmingCharacters(in: .whitespacesAndNewlines)).reversed() {
+            guard let r = form.range(of: #":(\d+)(:\d+)?$"#, options: .regularExpression) else { continue }
+            let suffix = form[r]
+            guard !file.path.hasSuffix(String(suffix)) else { return nil }
+            let numbers = suffix.split(separator: ":").compactMap { Int($0) }
+            guard let line = numbers.first, line > 0 else { return nil }
+            return Position(line: line, column: numbers.count > 1 && numbers[1] > 0 ? numbers[1] : nil)
+        }
+        return nil
+    }
+
     /// The file or URL that a click on `link` means. A program can break a long path onto
     /// several lines itself, with a line break and an indent (Claude Code does this). The
     /// terminal then sees only the part on one line, and that part can even be an existing

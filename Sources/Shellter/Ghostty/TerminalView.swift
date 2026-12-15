@@ -743,7 +743,7 @@ final class TerminalView: NSView {
     override func menu(for event: NSEvent) -> NSMenu? {
         let menu = NSMenu()
         if let link = hoveredLink, let url = eventHandler?.terminal(self, urlForLink: link) {
-            addLinkItems(for: url, to: menu)
+            addLinkItems(for: url, link: link, to: menu)
         } else if let url = spacedPathUnderMouse() {
             addLinkItems(for: url, to: menu)
         }
@@ -769,7 +769,8 @@ final class TerminalView: NSView {
     /// The link under the mouse, as Ghostty reports it while the mouse moves.
     var hoveredLink: String?
 
-    private func addLinkItems(for url: URL, to menu: NSMenu) {
+    /// `link` is the text of the link, with the line and column for the editor.
+    private func addLinkItems(for url: URL, link: String? = nil, to menu: NSMenu) {
         func add(_ title: String, _ symbol: String, _ action: @escaping () -> Void) {
             let item = NSMenuItem(title: title, action: #selector(runMenuAction(_:)), keyEquivalent: "")
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
@@ -786,6 +787,12 @@ final class TerminalView: NSView {
                 add("Quick Look", "eye") { [weak self] in self?.quickLook(url) }
             }
             add("Open", "arrow.up.forward.app") { NSWorkspace.shared.open(url) }
+            if let editor = EditorSettings.shared.editor {
+                let position = link.flatMap { LinkTarget.position(in: $0, file: url) }
+                add("Open in \(editor.name)", "chevron.left.forwardslash.chevron.right") {
+                    EditorSettings.shared.open(url, at: position)
+                }
+            }
             add("Reveal in Finder", "folder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             add("Copy Path", "doc.on.doc") { copy(url.path) }
         } else {

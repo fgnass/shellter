@@ -31,6 +31,29 @@ final class LinkTargetTests: XCTestCase {
         XCTAssertEqual(url("src/main.swift:12:5")?.path, "/work/app/src/main.swift:12:5")
     }
 
+    func testPositionAtTheEndOfTheLink() {
+        let file = URL(fileURLWithPath: "/work/app/src/main.swift")
+        XCTAssertEqual(LinkTarget.position(in: "src/main.swift:12:5", file: file), .init(line: 12, column: 5))
+        XCTAssertEqual(LinkTarget.position(in: "(src/main.swift:12),", file: file), .init(line: 12, column: nil))
+        XCTAssertNil(LinkTarget.position(in: "src/main.swift", file: file))
+        XCTAssertNil(LinkTarget.position(in: "src/main.swift:0", file: file))
+    }
+
+    func testNoPositionWhenTheFileNameEndsWithIt() {
+        let file = URL(fileURLWithPath: "/work/app/log:12")
+        XCTAssertNil(LinkTarget.position(in: "log:12", file: file))
+    }
+
+    func testEditorURLForALine() {
+        let at = LinkTarget.Position(line: 12, column: 5)
+        XCTAssertEqual(EditorSettings.lineURL(bundleID: "com.microsoft.VSCode", path: "/tmp/a b.swift", position: at)?
+                        .absoluteString, "vscode://file/tmp/a%20b.swift:12:5")
+        XCTAssertEqual(EditorSettings.lineURL(bundleID: "dev.zed.Zed", path: "/tmp/a.swift",
+                                              position: .init(line: 3, column: nil))?.absoluteString,
+                       "zed://file/tmp/a.swift:3")
+        XCTAssertNil(EditorSettings.lineURL(bundleID: "com.apple.dt.Xcode", path: "/tmp/a.swift", position: at))
+    }
+
     private func resolve(_ link: String, _ lines: [String], existing: Set<String>) -> String? {
         LinkTarget.resolve(link, cwd: "/work/app", lines: lines, home: "/Users/me",
                            exists: { existing.contains($0) })?.path

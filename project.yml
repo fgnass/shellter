@@ -84,6 +84,7 @@ targets:
       - path: Sources/Shellter/Model/RecentProjects.swift
       - path: Sources/Shellter/Model/GitCheckout.swift
       - path: Sources/Shellter/Model/LinkTarget.swift
+      - path: Sources/Shellter/Model/EditorSettings.swift
       - path: Sources/Shellter/Model/ReleaseVersion.swift
       - path: Sources/Shellter/Model/ProgramStatus.swift
       - path: Sources/Shellter/Model/IconResolver.swift

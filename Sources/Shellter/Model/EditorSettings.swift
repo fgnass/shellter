@@ -1,7 +1,8 @@
 import AppKit
 import Combine
 
-/// The editor that opens a project folder (context menu "Open in …"). Settings → Window.
+/// The editor that opens a project folder (context menu "Open in …") and a file from a link
+/// in the terminal. Settings → Window.
 final class EditorSettings: ObservableObject {
     static let shared = EditorSettings()
 
@@ -59,6 +60,30 @@ final class EditorSettings: ObservableObject {
         NSWorkspace.shared.open([URL(fileURLWithPath: folder, isDirectory: true)],
                                 withApplicationAt: editor.url,
                                 configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    /// Opens the file or folder `url` in the editor, at `position` when the editor can go to a line.
+    func open(_ url: URL, at position: LinkTarget.Position?) {
+        guard let editor else { return }
+        let target = position.flatMap { Self.lineURL(bundleID: editor.bundleID, path: url.path, position: $0) } ?? url
+        NSWorkspace.shared.open([target], withApplicationAt: editor.url,
+                                configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    /// URL schemes of editors that open a file at a line: "<scheme>://file/<path>:<line>:<column>".
+    private static let lineSchemes = [
+        "com.microsoft.VSCode": "vscode", "com.microsoft.VSCodeInsiders": "vscode-insiders",
+        "com.todesktop.230313mzl4w4u92": "cursor", "com.exafunction.windsurf": "windsurf",
+        "com.vscodium": "vscodium", "dev.zed.Zed": "zed",
+    ]
+
+    /// The URL that opens `path` at `position` in the editor, nil for an editor without such a URL.
+    static func lineURL(bundleID: String, path: String, position: LinkTarget.Position) -> URL? {
+        guard let scheme = lineSchemes[bundleID],
+              let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return nil }
+        var text = "\(scheme)://file\(encoded):\(position.line)"
+        if let column = position.column { text += ":\(column)" }
+        return URL(string: text)
     }
 
     private static func installed() -> [App] { known.compactMap(app) }

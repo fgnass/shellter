@@ -261,9 +261,11 @@ struct WindowSettingsView: View {
                     Divider()
                     Text("Other…").tag("other")
                 }
-                Text("The context menu of a project opens its folder in this editor. VS Code, "
+                Text("The context menu of a project opens its folder in this editor, and the "
+                     + "context menu of a file link in the terminal opens the file. VS Code, "
                      + "Cursor and Windsurf bring the window of the folder to the front when it "
-                     + "is open already.")
+                     + "is open already, and VS Code, Cursor, Windsurf, VSCodium and Zed go to "
+                     + "the line of a link such as main.swift:12.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
