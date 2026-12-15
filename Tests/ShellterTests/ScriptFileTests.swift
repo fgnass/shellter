@@ -10,6 +10,9 @@ final class ScriptFileTests: XCTestCase {
         XCTAssertNil(ScriptFile.cdTarget(in: "cd \"$HOME/x\""))
         XCTAssertNil(ScriptFile.cdTarget(in: "cd $(dirname $0)"))
         XCTAssertNil(ScriptFile.cdTarget(in: "echo hi"))
+        XCTAssertEqual(ScriptFile.cdTarget(in: "cd -- /a/heddle || exit 1"), "/a/heddle")
+        XCTAssertEqual(ScriptFile.cdTarget(in: "cd -- '/a b/c' || exit 1"), "/a b/c")
+        XCTAssertEqual(ScriptFile.cdTarget(in: "cd /a|tee"), "/a")
     }
 
     func testIsScript() {

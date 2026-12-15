@@ -21,30 +21,45 @@ enum ScriptFile {
         return FileManager.default.fileExists(atPath: dir, isDirectory: &isDir) && isDir.boolValue ? dir : fallback
     }
 
-    /// The argument of the first `cd` line (`cd dir`, `cd -- 'dir'`, `cd "dir"`), with `~` expanded.
-    /// Nil when that argument holds anything a plain path does not (variables, commands).
+    /// The argument of the first `cd` line (`cd dir`, `cd -- 'dir' || exit 1`, `cd "dir"; …`), with `~`
+    /// expanded. Nil when that argument holds anything a plain path does not (variables, commands).
     static func cdTarget(in text: String) -> String? {
         for raw in text.split(separator: "\n").prefix(50) {
             let line = raw.trimmingCharacters(in: .whitespaces)
             guard line.hasPrefix("cd ") else { continue }
-            var arg = line.dropFirst(3).trimmingCharacters(in: .whitespaces)
-            if arg.hasPrefix("-- ") { arg = arg.dropFirst(3).trimmingCharacters(in: .whitespaces) }
-            for end in ["&&", ";"] { if let r = arg.range(of: end) { arg = arg[..<r.lowerBound].trimmingCharacters(in: .whitespaces) } }
-            return unquote(arg).map { ($0 as NSString).expandingTildeInPath }
+            var rest = Substring(line.dropFirst(3)).drop { $0 == " " }
+            if rest.hasPrefix("-- ") { rest = rest.dropFirst(3).drop { $0 == " " } }
+            return firstWord(rest).map { ($0 as NSString).expandingTildeInPath }
         }
         return nil
     }
 
-    private static func unquote(_ s: String) -> String? {
-        if s.count >= 2, s.hasPrefix("'"), s.hasSuffix("'") {
-            // 'a'\''b' is how a single quote goes into a single-quoted word.
-            let inner = String(s.dropFirst().dropLast())
-            return inner.replacingOccurrences(of: "'\\''", with: "'")
+    /// The first shell word: quoted parts joined, up to a space or an operator. Nil for `$`, `` ` `` or `\`
+    /// outside single quotes.
+    private static func firstWord(_ s: Substring) -> String? {
+        var out = "", i = s.startIndex
+        while i < s.endIndex {
+            let c = s[i]
+            if c == "'" {
+                guard let close = s[s.index(after: i)...].firstIndex(of: "'") else { return nil }
+                out += s[s.index(after: i)..<close]
+                i = s.index(after: close)
+            } else if c == "\"" {
+                guard let close = s[s.index(after: i)...].firstIndex(of: "\"") else { return nil }
+                let inner = s[s.index(after: i)..<close]
+                if inner.contains(where: { "$`\\".contains($0) }) { return nil }
+                out += inner
+                i = s.index(after: close)
+            } else if " \t;&|".contains(c) {
+                break
+            } else if "$`\\".contains(c) {
+                // 'a'\''b' is how a single quote goes into a single-quoted word.
+                if c == "\\", s[i...].hasPrefix("\\'") { out += "'"; i = s.index(i, offsetBy: 2); continue }
+                return nil
+            } else {
+                out.append(c); i = s.index(after: i)
+            }
         }
-        if s.count >= 2, s.hasPrefix("\""), s.hasSuffix("\"") {
-            let inner = String(s.dropFirst().dropLast())
-            return inner.contains(where: { "$`\\".contains($0) }) ? nil : inner
-        }
-        return s.isEmpty || s.contains(where: { "$`\\'\" ".contains($0) }) ? nil : s
+        return out.isEmpty ? nil : out
     }
 }
