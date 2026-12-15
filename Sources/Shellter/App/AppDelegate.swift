@@ -11,6 +11,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var inlineImageServer: InlineImageServer?
     /// Files to open that came before the tabs were restored.
     private var pendingOpen: [URL]? = []
+    /// Another Shellter runs: this process only hands its request over (see `SingleInstance`).
+    private var forwardTo: NSRunningApplication?
+    private var requestObserver: NSObjectProtocol?
 
     static func main() {
         // `Shellter --mcp`: the MCP server for inline images (see InlineImageMCP), no app.
@@ -18,12 +21,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LaunchEnvironment.clean()
         let app = NSApplication.shared
         let delegate = AppDelegate()
+        delegate.forwardTo = SingleInstance.other()
         app.delegate = delegate
-        app.setActivationPolicy(.regular)
+        // A second start shows no Dock icon or window. It can still become active, so that it can hand the
+        // activation over to the running Shellter.
+        app.setActivationPolicy(delegate.forwardTo == nil ? .regular : .accessory)
         app.run()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let other = forwardTo {
+            // Files to open come before this; a late one goes over in `application(_:open:)`.
+            var request = SingleInstance.launchRequest
+            request.files = (pendingOpen ?? []).map(\.path)
+            pendingOpen = nil
+            SingleInstance.send(request)
+            NSApp.yieldActivation(to: other)
+            other.activate()
+            // Not `terminate`: that would save the (empty) tabs of this process over the real ones.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { exit(0) }
+            return
+        }
         _ = AppearanceSettings.shared   // writes appearance.config before libghostty reads it
         _ = GhosttyApp.shared
         AppearanceSettings.shared.observeSystemAppearance()
@@ -49,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.start()
         if let urls = pendingOpen, !urls.isEmpty { store.open(urls) }
         pendingOpen = nil
+        requestObserver = SingleInstance.receive { [weak self] request in self?.handle(request) }
         let server = InlineImageServer(store: store)
         server.start()
         inlineImageServer = server
@@ -93,7 +112,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// `applicationDidFinishLaunching` and wait for the restored tabs.
     func application(_ application: NSApplication, open urls: [URL]) {
         if pendingOpen != nil { pendingOpen!.append(contentsOf: urls); return }
+        if forwardTo != nil { SingleInstance.send(.init(files: urls.map(\.path))); return }
         guard store.open(urls) else { NSSound.beep(); return }
+        showNewTab()
+    }
+
+    /// A request of a second start of Shellter.
+    private func handle(_ r: SingleInstance.Request) {
+        var opened = store.open(r.files.map { URL(filePath: $0) })
+        if store.openTab(cwd: r.cwd, run: r.run) { opened = true }
+        if opened { showNewTab() }
+    }
+
+    private func showNewTab() {
         if windowController?.isCompact == true { windowController?.exitCompact() }
         windowController?.showWindow(nil)
         windowController?.showSelected()
@@ -101,6 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if forwardTo != nil { return .terminateNow }
         store.save()
         // With zmx the processes keep running after quitting: nothing to confirm.
         if Zmx.isAvailable { return .terminateNow }
@@ -117,6 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        guard forwardTo == nil else { return }
         store.save()
     }
 

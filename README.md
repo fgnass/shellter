@@ -138,10 +138,18 @@ Config files, in load order (later files win):
 | ⌃⌘S | Toggle sidebar |
 | ⌘, | Settings |
 
-## Launch arguments (for testing)
+## Open a tab from other apps
+
+Only one Shellter runs. A second start hands its launch arguments and files to the running
+Shellter and quits, so these commands open a new tab in the running Shellter (or start it):
 
 ```sh
-open Shellter.app --args -ShellterCwd ~/some/dir -ShellterRun "npm run dev"
+# A tab in ~/some/dir that runs a command in its shell
+open -n -a Shellter --args -ShellterCwd ~/some/dir -ShellterRun "npm run dev"
+# A cd in the command moves the tab to that project at once
+open -n -a Shellter --args -ShellterRun "cd ~/some/dir && npm run dev"
+# A tab in a folder; an executable .command or .sh script runs in a tab in its folder
+open -a Shellter ~/some/dir
 ```
 
 ## License notes

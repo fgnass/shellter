@@ -127,12 +127,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
     func start() {
         restore()
         // Launch arguments: -ShellterCwd <dir> -ShellterRun <command> open an extra tab.
-        let defaults = UserDefaults.standard
-        if let run = defaults.string(forKey: "ShellterRun") {
-            newTab(cwd: defaults.string(forKey: "ShellterCwd"), input: run + "\n")
-        } else if let cwd = defaults.string(forKey: "ShellterCwd") {
-            newTab(cwd: cwd)
-        }
+        let launch = SingleInstance.launchRequest
+        openTab(cwd: launch.cwd, run: launch.run)
         if sessions.isEmpty { newTab(cwd: FileManager.default.homeDirectoryForCurrentUser.path) }
         if Zmx.isAvailable { Zmx.killOrphans(keeping: Set(sessions.compactMap(\.zmxSession))) }
         pollTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.poll() }
@@ -180,8 +176,18 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         if let last { selectedID = last.id }
     }
 
-    /// Opens files from Finder or `open -a Shellter`: a script runs in a new tab (see `ScriptFile`), a
-    /// folder or another file opens a tab in its folder. Returns false when nothing opened.
+    /// Opens a tab in `cwd` (default: the folder of the selected tab) that runs `run` in its shell. A `cd`
+    /// in the command moves the tab to that project at once (the shell integration reports it). Returns false
+    /// when both are nil.
+    @discardableResult
+    func openTab(cwd: String?, run: String?) -> Bool {
+        guard cwd != nil || run != nil else { return false }
+        newTab(cwd: cwd.map { ($0 as NSString).expandingTildeInPath }, input: run.map { $0 + "\n" })
+        return true
+    }
+
+    /// Opens files from Finder or `open -a Shellter`: a script runs in a new tab that starts in the script's
+    /// folder (see `ScriptFile`), a folder or another file opens a tab in its folder. Returns false when nothing opened.
     @discardableResult
     func open(_ urls: [URL]) -> Bool {
         var folders: [URL] = []
@@ -189,7 +195,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         for url in urls where url.isFileURL {
             if ScriptFile.isScript(url) {
                 guard !ScriptFile.isQuarantined(url), FileManager.default.isExecutableFile(atPath: url.path) else { continue }
-                newTab(cwd: ScriptFile.directory(of: url), input: Shell.quote(url.path) + "\n")
+                newTab(cwd: url.deletingLastPathComponent().path, input: Shell.quote(url.path) + "\n")
                 opened = true
             } else {
                 folders.append(url)
