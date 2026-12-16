@@ -196,6 +196,15 @@ struct WindowSettingsView: View {
                     ForEach(SidebarSettings.GroupStyle.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.radioGroup)
+                Picker("Project order", selection: $layout.projectOrder) {
+                    ForEach(ProjectOrder.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.radioGroup)
+                Text("Today first: the projects you worked on today are at the top. "
+                     + "Both parts are in alphabetical order, so a project only moves "
+                     + "when you start to work on it. A new day starts at 4:00.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
                 Toggle("Condensed tab titles", isOn: $layout.condensedTitles)
                 Text("Condensed titles fit about 20 % more text in a row.")
                     .font(.callout)

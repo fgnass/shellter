@@ -20,8 +20,14 @@ final class SidebarSettings: ObservableObject {
         didSet { UserDefaults.standard.set(condensedTitles, forKey: "SidebarCondensedTitles") }
     }
 
+    /// The order of the projects.
+    @Published var projectOrder: ProjectOrder {
+        didSet { UserDefaults.standard.set(projectOrder.rawValue, forKey: "SidebarProjectOrder") }
+    }
+
     private init() {
         let d = UserDefaults.standard
+        projectOrder = ProjectOrder(rawValue: d.string(forKey: "SidebarProjectOrder") ?? "") ?? .manual
         groupStyle = GroupStyle(rawValue: d.string(forKey: "SidebarGroupStyle") ?? "") ?? .cards
         condensedTitles = d.bool(forKey: "SidebarCondensedTitles")
     }

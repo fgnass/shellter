@@ -122,6 +122,8 @@ struct SidebarView: View {
     private func scrollArea(_ proxy: ScrollViewProxy) -> some View {
         ScrollView { groupList }
         .scrollIndicators(.never)
+        // While the pointer is over the sidebar, no project moves to "Today" or away from it.
+        .onHover { store.sidebarHovered = $0 }
         // Rows that scroll under the title bar or the New Tab button fade out, so they
         // do not collide with the traffic lights or the button (as in Apple Mail).
         .mask { EdgeFade(insets: insets) }
@@ -144,41 +146,62 @@ struct SidebarView: View {
         }
     }
 
+    /// With the order "Today first", the projects the user worked on today come first, under
+    /// the heading "Today". The other projects follow under "Other", which collapses as a whole.
+    /// The headings show only when both parts have projects.
     private var groupList: some View {
-        VStack(spacing: 8) {
-            ForEach(store.groups) { group in
-                Group {
-                switch layout.groupStyle {
-                case .cards:
-                    VStack(alignment: .leading, spacing: 1) {
-                        header(of: group)
-                        if !store.isCollapsed(group.id) { rows(of: group) }
+        let parts = store.projectParts
+        let headed = !parts.today.isEmpty && !parts.other.isEmpty
+        let hideOther = store.hidesOther
+        return VStack(spacing: 8) {
+            if headed { PartHeader(title: "Today") }
+            ForEach(parts.today) { groupView($0) }
+            if headed {
+                PartHeader(title: "Other", collapsible: true, collapsed: hideOther, groups: parts.other)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        withAnimation(.easeOut(duration: 0.15)) { store.setOtherCollapsed(!hideOther) }
                     }
-                    .padding(.horizontal, 3)
-                    .padding(.bottom, 3)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.05)))
-                case .lines:
-                    lineGroup(group)
-                }
-                }
-                .contentShape(Rectangle())
-                .dropDestination(for: SidebarDragItem.self) { items, _ in
-                    drop(items, on: group.id)
-                } isTargeted: { setZone("group:\(group.id)", root: group.id, $0) }
-                .overlay(alignment: insertEdge(at: group.id) ?? .top) {
-                    if insertEdge(at: group.id) != nil {
-                        Capsule()
-                            .fill(Color.accentColor)
-                            .frame(height: 3)
-                            .padding(.horizontal, 2)
-                            .offset(y: insertEdge(at: group.id) == .top ? -5.5 : 5.5)
-                            .allowsHitTesting(false)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                        hiddenWaiting.setHeaderFrame($0, for: SessionStore.otherAnchor)
                     }
-                }
             }
+            ForEach(hideOther ? [] : parts.other) { groupView($0) }
         }
+        .animation(.easeOut(duration: 0.2), value: store.todayRoots)
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
+    }
+
+    private func groupView(_ group: SessionGroup) -> some View {
+        Group {
+            switch layout.groupStyle {
+            case .cards:
+                VStack(alignment: .leading, spacing: 1) {
+                    header(of: group)
+                    if !store.isCollapsed(group.id) { rows(of: group) }
+                }
+                .padding(.horizontal, 3)
+                .padding(.bottom, 3)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.05)))
+            case .lines:
+                lineGroup(group)
+            }
+        }
+        .contentShape(Rectangle())
+        .dropDestination(for: SidebarDragItem.self) { items, _ in
+            drop(items, on: group.id)
+        } isTargeted: { setZone("group:\(group.id)", root: group.id, $0) }
+        .overlay(alignment: insertEdge(at: group.id) ?? .top) {
+            if insertEdge(at: group.id) != nil {
+                Capsule()
+                    .fill(Color.accentColor)
+                    .frame(height: 3)
+                    .padding(.horizontal, 2)
+                    .offset(y: insertEdge(at: group.id) == .top ? -5.5 : 5.5)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     /// The line in the project color runs below the project icon. Each tab sits on it with a
@@ -282,6 +305,8 @@ struct SidebarView: View {
         }
         guard let item = items.first else { return false }
         if let root = item.group {
+            // Sorted projects keep their place.
+            guard layout.projectOrder == .manual else { return false }
             store.move(group: root, to: target)
             return true
         }
@@ -295,7 +320,7 @@ struct SidebarView: View {
     /// Where the line shows that a dragged project lands: below the project `root` when
     /// the project moves down, above it when it moves up. Nil when `root` is not the target.
     private func insertEdge(at root: String) -> Alignment? {
-        guard let moving = dragging?.group, moving != root,
+        guard layout.projectOrder == .manual, let moving = dragging?.group, moving != root,
               Set(dropZones.values) == [root] else { return nil }
         let ids = store.groups.map(\.id)
         guard let from = ids.firstIndex(of: moving), let to = ids.firstIndex(of: root) else { return nil }
@@ -617,6 +642,48 @@ private struct GroupHeader: View {
         )
         .onHover { hovered = $0 }
         .help(collapsed ? "\(group.id)\n\(tabs)\nClick to show them" : group.id)
+    }
+}
+
+/// The heading of a part of the projects: "Today" or "Other". A click on "Other" collapses
+/// all its projects; collapsed, it shows the most urgent status of their tabs.
+private struct PartHeader: View {
+    let title: String
+    var collapsible = false
+    var collapsed = false
+    var groups: [SessionGroup] = []
+    @State private var hovered = false
+
+    private var count: String { groups.count == 1 ? "1 project" : "\(groups.count) projects" }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+            if collapsed {
+                Text(count)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
+            }
+            Spacer(minLength: 0)
+            if collapsed {
+                let tabs = groups.flatMap(\.sessions)
+                if tabs.contains(where: \.readLater) { ReadLaterMark() }
+                StatusBadge(state: tabs.map(\.activity).max { $0.urgency < $1.urgency } ?? .idle)
+            }
+            if collapsible {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .bold))
+                    .rotationEffect(.degrees(collapsed ? 0 : 90))
+                    .opacity(collapsed || hovered ? 1 : 0)
+                    .frame(width: 10)
+            }
+        }
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 9)
+        .padding(.top, 6)
+        .onHover { hovered = $0 }
+        .help(collapsible ? (collapsed ? "Click to show the projects" : "Click to hide the projects") : "")
     }
 }
 
@@ -1106,7 +1173,8 @@ final class HiddenWaitingTabs: ObservableObject {
 
     @Published private(set) var hidden = Hidden()
     private var frames: [UUID: CGRect] = [:]
-    /// Project headers by group root: the place of the tabs of a collapsed project.
+    /// Project headers by group root: the place of the tabs of a collapsed project. The
+    /// header of the part "Other" has the key `SessionStore.otherAnchor`.
     private var headers: [String: CGRect] = [:]
     private var viewport = CGRect.infinite
     private weak var store: SessionStore?
@@ -1135,7 +1203,8 @@ final class HiddenWaitingTabs: ObservableObject {
         let top = viewport.minY, bottom = viewport.maxY
         var h = Hidden()
         var place = frames
-        for s in store.sessions where store.isCollapsed(s.groupRoot) { place[s.id] = headers[s.groupRoot] }
+        let anchor = store.hiddenAnchors()
+        for s in store.sessions { if let anchor = anchor(s.groupRoot) { place[s.id] = headers[anchor] } }
         for s in store.sessions where s.activity.wantsUser {
             guard let f = place[s.id] else { continue }
             if f.midY < top {

@@ -17,6 +17,11 @@ A macOS terminal with vertical tabs, grouped by project. Built on libghostty.
 - A click on a project header collapses the project. The header then shows a
   chevron, the most urgent status of its tabs and the Git status of all its
   worktrees. ⌘J still finds its tabs.
+- Settings → Window → Project order: Manual (drag the project headers),
+  Alphabetical, or Today first. With Today first, the projects you worked on today
+  (since 4:00) are at the top, under "Today"; the others follow under "Other", which
+  collapses as a whole. Both parts are in alphabetical order, so a project only moves
+  when you start to work on it, and never while the pointer is over the sidebar.
 - ⌘D marks a tab to read later, for an answer that you want to read when you
   have time. Unlike the bell, the bookmark stays when you look at the tab. It goes
   when you press Return in the tab (you answered), or ⌘D again. The activity list (⇧⌘J) shows the marked tabs in its own

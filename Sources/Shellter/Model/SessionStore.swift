@@ -61,6 +61,18 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
     @Published private(set) var collapsed: Set<String> = []
     /// Tab IDs, the last selected first (for ⌃Tab).
     private var recency: [UUID] = []
+    /// Per project (group root): when the user last worked in it, for the order "Today first".
+    private var lastWorked: [String: Date] = [:]
+    /// The projects that the sidebar shows under "Today". They follow `lastWorked`, but not
+    /// while the pointer is over the sidebar, so a project never moves away under the pointer.
+    @Published private(set) var todayRoots: Set<String> = []
+    /// The user collapsed the projects that are not under "Today".
+    @Published private(set) var otherCollapsed = false
+    /// The pointer is over the sidebar.
+    var sidebarHovered = false {
+        didSet { if !sidebarHovered { updateToday() } }
+    }
+    private var restoring = false
 
     /// Called when the selected terminal must be shown.
     var onShow: ((Session) -> Void)?
@@ -76,9 +88,21 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
 
     var selected: Session? { sessions.first { $0.id == selectedID } }
 
+    /// The projects in the order the sidebar shows them (Settings → Window → Project order).
+    var groups: [SessionGroup] {
+        let p = projectParts
+        return p.today + p.other
+    }
+
+    /// The projects under "Today" and the other projects. Only the order "Today first" has
+    /// projects under "Today".
+    var projectParts: (today: [SessionGroup], other: [SessionGroup]) {
+        SidebarSettings.shared.projectOrder.arrange(groupsInTabOrder, name: \.name, id: \.id, today: todayRoots)
+    }
+
     /// Tabs grouped by repository, and in it by working tree. Group order follows the first
     /// tab of each group.
-    var groups: [SessionGroup] {
+    private var groupsInTabOrder: [SessionGroup] {
         var order: [String] = []
         var map: [String: [Session]] = [:]
         for s in sessions {
@@ -109,6 +133,54 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
     // MARK: Collapsed projects
 
     func isCollapsed(_ root: String) -> Bool { collapsed.contains(root) }
+
+    /// The projects that are not under "Today" are hidden. This needs projects in both parts:
+    /// in the morning, before the first work, no project is hidden.
+    var hidesOther: Bool {
+        guard otherCollapsed, SidebarSettings.shared.projectOrder == .todayFirst else { return false }
+        let p = projectParts
+        return !p.today.isEmpty && !p.other.isEmpty
+    }
+
+    func setOtherCollapsed(_ on: Bool) {
+        guard on != otherCollapsed else { return }
+        otherCollapsed = on
+        scheduleSave()
+    }
+
+    static let otherAnchor = "shellter:other-projects"
+
+    /// A function that tells, for a project root, if the tabs of the project are hidden:
+    /// the project, or the part "Other", is collapsed. It returns where the sidebar shows the
+    /// place of the tabs: the project root, or `otherAnchor` for the header of the part
+    /// "Other". Nil when the tabs are visible.
+    func hiddenAnchors() -> (String) -> String? {
+        let hideOther = hidesOther
+        let today = todayRoots
+        let collapsed = collapsed
+        return { root in
+            if hideOther && !today.contains(root) { return Self.otherAnchor }
+            return collapsed.contains(root) ? root : nil
+        }
+    }
+
+    /// Notes that the user works in the project of the tab now.
+    private func markWorked(_ s: Session) {
+        guard !restoring else { return }
+        let root = s.groupRoot
+        let wasToday = (lastWorked[root] ?? .distantPast) >= ProjectOrder.dayStart(of: Date())
+        lastWorked[root] = Date()
+        guard !wasToday else { return }
+        updateToday()
+        scheduleSave()
+    }
+
+    /// Updates the projects under "Today". `force`: also while the pointer is over the sidebar.
+    func updateToday(force: Bool = false) {
+        guard force || !sidebarHovered else { return }
+        let today = ProjectOrder.workedToday(lastWorked)
+        if today != todayRoots { todayRoots = today }
+    }
 
     func setCollapsed(_ root: String, _ on: Bool) {
         guard on != collapsed.contains(root) else { return }
@@ -236,6 +308,14 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             .removeDuplicates()
             .dropFirst()
             .sink { [weak s] _ in s?.lastActivity = Date() }
+            .store(in: &bag)
+        // An agent that finishes a task worked in the project today.
+        s.$activity
+            .removeDuplicates()
+            .scan((ActivityState.idle, ActivityState.idle)) { ($0.1, $1) }
+            .filter { $0.0 == .working && $0.1 != .working }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self, weak s] _ in if let s { self?.markWorked(s) } }
             .store(in: &bag)
         // Forward the session changes that the sidebar itself uses (groups, project icon,
         // menus, window owner). The rows observe their sessions. Titles and spinner ticks of
@@ -436,7 +516,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
     /// coding agent. Tabs of collapsed projects do not count, unless all are collapsed.
     func selectRelative(_ delta: Int, agentsOnly: Bool = false) {
         let ordered = orderedSessions.filter { !agentsOnly || $0.agent != nil }
-        let visible = ordered.filter { !collapsed.contains($0.groupRoot) }
+        let hidden = hiddenAnchors()
+        let visible = ordered.filter { hidden($0.groupRoot) == nil }
         let list = visible.isEmpty ? ordered : visible
         guard !list.isEmpty else { return }
         if let i = list.firstIndex(where: { $0.id == selectedID }) {
@@ -467,7 +548,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
     /// Tab n as the sidebar shows it: tabs of collapsed projects do not count.
     func selectIndex(_ i: Int) {
         let ordered = orderedSessions
-        let visible = ordered.filter { !collapsed.contains($0.groupRoot) }
+        let hidden = hiddenAnchors()
+        let visible = ordered.filter { hidden($0.groupRoot) == nil }
         let list = visible.isEmpty ? ordered : visible
         guard !list.isEmpty else { return }
         selectedID = list[min(max(i, 0), list.count - 1)].id
@@ -488,6 +570,9 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         // A tab that is selected (⌘J, a new tab, a click on a hint) shows in the sidebar.
         if collapsed.contains(s.groupRoot) { collapsed.remove(s.groupRoot) }
         s.lastActivity = Date()
+        markWorked(s)
+        // A tab in the hidden part "Other" moves to "Today" at once, so it shows.
+        if hidesOther && !todayRoots.contains(s.groupRoot) { updateToday(force: true) }
         recency.removeAll { $0 == s.id }
         recency.insert(s.id, at: 0)
         s.clearAttention()
@@ -614,6 +699,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
 
     func terminalDidReceiveInput(_ view: TerminalView) {
         guard let s = session(for: view) else { return }
+        markWorked(s)
         s.clearAttention()
         s.dismissEndedProgramStatus()
     }
@@ -637,6 +723,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
     // MARK: Polling (processes, ports, favicons, spinner decay)
 
     private func poll() {
+        // At 4:00 a new work day starts and "Today" is empty again.
+        updateToday()
         // Pick up changed project icons. The resolver only looks at the disk every few seconds.
         // Branches change with `git switch` in any tab, also outside of Shellter.
         for s in sessions { s.loadDirectoryIcon(); s.refreshGit() }
@@ -793,6 +881,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         var recent: [RecentProject]?
         var collapsed: [String]?
         var recency: [UUID]?
+        var lastWorked: [String: Date]?
+        var otherCollapsed: Bool?
     }
 
     private static var stateURL: URL {
@@ -812,7 +902,10 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
     func save() {
         let state = State(sessions: sessions.map(\.saved), selected: selectedID,
                           recent: recentProjects, collapsed: collapsed.sorted(),
-                          recency: Array(recency.prefix(100)))
+                          recency: Array(recency.prefix(100)),
+                          // Only today counts; older days are not needed.
+                          lastWorked: lastWorked.filter { $0.value >= ProjectOrder.dayStart(of: Date()) },
+                          otherCollapsed: otherCollapsed)
         if let data = try? JSONEncoder().encode(state) {
             try? data.write(to: Self.stateURL, options: .atomic)
         }
@@ -821,6 +914,12 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
     private func restore() {
         guard let data = try? Data(contentsOf: Self.stateURL),
               let state = try? JSONDecoder().decode(State.self, from: data) else { return }
+        // Tabs that come back are no work today.
+        restoring = true
+        defer { restoring = false }
+        lastWorked = state.lastWorked ?? [:]
+        otherCollapsed = state.otherCollapsed ?? false
+        updateToday(force: true)
         recent = RecentProjects(projects: state.recent ?? [])
         for p in recent.projects {
             IconResolver.shared.directoryIcon(for: p.root) { [weak self] img in
