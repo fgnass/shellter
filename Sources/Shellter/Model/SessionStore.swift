@@ -342,23 +342,53 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         return recent.projects.filter { !open.contains($0.root) }
     }
 
-    /// Opens the tabs of a recent project again. Agents resume their sessions.
-    func reopen(_ project: RecentProject) {
+    /// The agent that the user started last in any tab (saved across launches), else the
+    /// agent of an open tab.
+    private var lastUsedAgent: Agent? {
+        get {
+            UserDefaults.standard.string(forKey: "LastAgent").flatMap { Agent(id: $0) }
+                ?? sessions.lazy.compactMap(\.lastAgent).first
+        }
+        set { UserDefaults.standard.set(newValue?.id, forKey: "LastAgent") }
+    }
+
+    /// Opens the tabs of a recent project again, each with its agent: a running agent
+    /// resumes its session, an agent that had ended starts a new one. A project without
+    /// agents gets the agent the user used last. `shellsOnly`: only shells, no agents.
+    func reopen(_ project: RecentProject, shellsOnly: Bool = false) {
         recent.remove(project.root)
+        let fallback = lastUsedAgent?.id
+        var tabs = project.tabs
+        var starts = project.starts(fallbackAgent: fallback)
+        if tabs.isEmpty {
+            tabs = [SavedTab(id: UUID(), cwd: project.root, title: "")]
+            starts = [fallback.map { .new(agent: $0) } ?? .shell]
+        }
         var first: Session?
-        for saved in project.tabs {
+        for (saved, start) in zip(tabs, starts) {
             let s = newTab(cwd: saved.cwd, select: false)
             s.rawTitle = saved.title
             s.customTitle = saved.customTitle
             s.readLater = saved.readLater ?? false
-            if let agent = saved.agent.flatMap { Agent(id: $0) } {
-                s.agent = agent
-                s.agentSession = saved.agentSession
-                s.initialInput = AgentSession.resumeCommand(agent, session: saved.agentSession) + "\n"
+            if !shellsOnly {
+                switch start {
+                case .shell:
+                    break
+                case .resume(let id, let session):
+                    if let agent = Agent(id: id) {
+                        s.agent = agent
+                        s.agentSession = session
+                        s.initialInput = AgentSession.resumeCommand(agent, session: session) + "\n"
+                    }
+                case .new(let id):
+                    if let agent = Agent(id: id) {
+                        s.lastAgent = agent
+                        s.initialInput = agent.command + "\n"
+                    }
+                }
             }
             first = first ?? s
         }
-        if project.tabs.isEmpty { first = newTab(cwd: project.root, select: false) }
         if let first { selectedID = first.id }
         scheduleSave()
     }
@@ -836,6 +866,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         let apps = LinkedWindows.apps(from: snap.apps)
         if apps != (appWindows[s.id] ?? []) { appWindows[s.id] = apps.isEmpty ? nil : apps }
         if snap.agent != s.agent {
+            if let agent = snap.agent { lastUsedAgent = agent }
             s.agent = snap.agent
             s.agentSession = snap.agentSession
             scheduleSave()
@@ -930,6 +961,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             let s = Session(id: saved.id, cwd: saved.cwd, title: saved.title)
             s.customTitle = saved.customTitle
             s.readLater = saved.readLater ?? false
+            s.lastAgent = saved.lastAgent.flatMap { Agent(id: $0) }
             if let agent = saved.agent.flatMap { Agent(id: $0) } {
                 s.agent = agent
                 s.agentSession = saved.agentSession

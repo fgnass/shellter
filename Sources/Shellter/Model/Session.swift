@@ -54,7 +54,11 @@ final class Session: ObservableObject, Identifiable {
     @Published var dirIcon: NSImage?
     @Published var processNames: [String] = []
     /// The coding agent that runs in this tab, if any.
-    @Published var agent: Agent?
+    @Published var agent: Agent? {
+        didSet { if let agent { lastAgent = agent } }
+    }
+    /// The agent that ran in this tab last, also after it ended.
+    var lastAgent: Agent?
     /// The agent's session (ID or file path), to resume or fork it.
     var agentSession: String?
 
@@ -288,7 +292,7 @@ final class Session: ObservableObject, Identifiable {
 
     var saved: Saved {
         Saved(id: id, cwd: cwd, title: rawTitle, customTitle: customTitle,
-              agent: agent?.id, agentSession: agentSession,
+              agent: agent?.id, agentSession: agentSession, lastAgent: lastAgent?.id,
               readLater: readLater ? true : nil)
     }
 }

@@ -45,4 +45,33 @@ final class RecentProjectsTests: XCTestCase {
         let back = try JSONDecoder().decode(SavedTab.self, from: JSONEncoder().encode(marked))
         XCTAssertEqual(back.readLater, true)
     }
+
+    // MARK: Reopen
+
+    private func project(_ tabs: [SavedTab]) -> RecentProject {
+        RecentProject(root: "/p", closed: Date(), tabs: tabs)
+    }
+
+    private func tab(agent: String? = nil, session: String? = nil, last: String? = nil) -> SavedTab {
+        SavedTab(id: UUID(), cwd: "/p", title: "", agent: agent, agentSession: session, lastAgent: last)
+    }
+
+    func testRunningAgentResumes() {
+        XCTAssertEqual(project([tab(agent: "codex", session: "s1", last: "codex")]).starts(fallbackAgent: "claude"),
+                       [.resume(agent: "codex", session: "s1")])
+    }
+
+    func testEndedAgentStartsNewSession() {
+        XCTAssertEqual(project([tab(last: "codex"), tab()]).starts(fallbackAgent: "claude"),
+                       [.new(agent: "codex"), .shell])
+    }
+
+    func testProjectWithoutAgentGetsFallbackInFirstTab() {
+        XCTAssertEqual(project([tab(), tab()]).starts(fallbackAgent: "claude"),
+                       [.new(agent: "claude"), .shell])
+    }
+
+    func testNoFallbackKeepsShells() {
+        XCTAssertEqual(project([tab()]).starts(fallbackAgent: nil), [.shell])
+    }
 }

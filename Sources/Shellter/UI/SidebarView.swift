@@ -86,7 +86,8 @@ struct SidebarView: View {
         }
     }
 
-    /// Projects whose last tab closed. A click opens their tabs again.
+    /// Projects whose last tab closed. A click opens their tabs again with their agents;
+    /// with ⌥ only shells.
     private var recentMenu: some View {
         let projects = store.recentProjects
         return Menu {
@@ -95,7 +96,7 @@ struct SidebarView: View {
             } else {
                 Section("Recently Closed") {
                     ForEach(projects) { p in
-                        Button { store.reopen(p) } label: {
+                        Button { store.reopen(p, shellsOnly: NSEvent.modifierFlags.contains(.option)) } label: {
                             Label {
                                 Text(p.name)
                             } icon: {
@@ -115,7 +116,7 @@ struct SidebarView: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Recently Closed Projects")
+        .help("Recently Closed Projects (⌥-click: shells only)")
         .focusable(false)
     }
 

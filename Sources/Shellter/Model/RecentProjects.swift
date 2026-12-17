@@ -9,6 +9,8 @@ struct SavedTab: Codable {
     /// The coding agent that ran in the tab and its session, to resume it after a reboot.
     var agent: String?
     var agentSession: String?
+    /// The agent that ran in the tab last, also after it ended.
+    var lastAgent: String?
     /// Marked to read later (see Session.readLater).
     var readLater: Bool?
 }
@@ -23,6 +25,32 @@ struct RecentProject: Codable, Identifiable {
     var name: String {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         return root == home ? "~" : (root as NSString).lastPathComponent
+    }
+}
+
+/// What a tab starts when its project opens again.
+enum ReopenStart: Equatable {
+    case shell
+    /// The agent (ID) still ran when the tab closed: resume its session.
+    case resume(agent: String, session: String?)
+    /// The agent (ID) had ended: start a new session.
+    case new(agent: String)
+}
+
+extension RecentProject {
+    /// What each tab starts, in the order of `tabs`. A tab comes back with its agent: it
+    /// resumes the session if the agent still ran, else it starts a new one. If no tab
+    /// had an agent, the first tab starts `fallbackAgent` (the agent the user used last).
+    func starts(fallbackAgent: String?) -> [ReopenStart] {
+        var result = tabs.map { tab -> ReopenStart in
+            if let agent = tab.agent { return .resume(agent: agent, session: tab.agentSession) }
+            if let agent = tab.lastAgent { return .new(agent: agent) }
+            return .shell
+        }
+        if !result.isEmpty, !result.contains(where: { $0 != .shell }), let fallbackAgent {
+            result[0] = .new(agent: fallbackAgent)
+        }
+        return result
     }
 }
 
