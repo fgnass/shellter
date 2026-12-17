@@ -21,8 +21,21 @@ final class Notifier: NSObject, ObservableObject, UNUserNotificationCenterDelega
         super.init()
     }
 
+    /// Notifications and the Dock badge need the same permission: macOS hides the badge
+    /// of an app that asked for notifications without `.badge`.
+    private static let options: UNAuthorizationOptions = [.alert, .sound, .badge]
+
     func start() {
-        UNUserNotificationCenter.current().delegate = self
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        // A user who allowed notifications before Shellter asked for badges: ask again
+        // with `.badge` (no prompt once the user decided), so System Settings shows the
+        // badge switch. A new user sees the prompt with the first notification, not at launch.
+        center.getNotificationSettings { settings in
+            guard settings.authorizationStatus != .notDetermined,
+                  settings.badgeSetting != .enabled else { return }
+            center.requestAuthorization(options: Self.options) { _, _ in }
+        }
     }
 
     /// Shows a notification for the tab `tab`, but only while Shellter is not the active app:
@@ -31,7 +44,7 @@ final class Notifier: NSObject, ObservableObject, UNUserNotificationCenterDelega
         guard enabled, !NSApp.isActive else { return }
         let center = UNUserNotificationCenter.current()
         // Asks for permission the first time only.
-        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+        center.requestAuthorization(options: Self.options) { granted, _ in
             guard granted else { return }
             let content = UNMutableNotificationContent()
             content.title = title
