@@ -908,12 +908,12 @@ struct WorkingDots: View {
         let glow: Color = colorScheme == .dark ? .white : .black
         TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 1.25) {
+            HStack(spacing: 2) {
                 ForEach(0..<3, id: \.self) { i in
                     Circle()
                         .fill(Color.primary.opacity(0.5))
                         .overlay(Circle().fill(glow).opacity(Self.glow(t - Double(i) * Self.delay)))
-                        .frame(width: 3.5, height: 3.5)
+                        .frame(width: 3, height: 3)
                 }
             }
         }
