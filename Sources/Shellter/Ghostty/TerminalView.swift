@@ -699,6 +699,20 @@ final class TerminalView: NSView {
         return max(0, (bounds.height - rows) / 2)
     }
 
+    /// The distance in points from the view's top to the bottom of the last used row: the
+    /// cursor's row or the last row with text, the lower of the two. Nil without a surface.
+    func usedHeight() -> CGFloat? {
+        guard let surface else { return nil }
+        var x: Double = 0, y: Double = 0, w: Double = 0, h: Double = 0
+        ghostty_surface_ime_point(surface, &x, &y, &w, &h)   // y: the bottom of the cursor's row
+        var used = CGFloat(y)
+        let lines = visibleLines()
+        if let last = lines.lastIndex(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) {
+            used = max(used, topPadding + CGFloat(last + 1) * cellSize.height)
+        }
+        return used
+    }
+
     /// The word under the mouse, as Ghostty selects it on a double click.
     func wordUnderMouse() -> String? {
         guard let surface else { return nil }

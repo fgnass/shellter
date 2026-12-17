@@ -24,9 +24,12 @@ final class CompactPanelController: NSWindowController, NSWindowDelegate {
     private let header = NSHostingView(rootView: AnyView(EmptyView()))
     private(set) var terminal: TerminalView?
 
-    /// The clip view's y (from the document's bottom) that shows the last row at the
-    /// panel's bottom: Ghostty's padding below the last row takes no space.
+    /// The clip view's y (from the document's bottom) that shows the last used row at the
+    /// panel's bottom. In a fresh tab the text does not reach the terminal's bottom yet,
+    /// so the anchor follows the text and not the bottom of the terminal.
     private var anchor: CGFloat = 0
+    /// Moves the viewport with the text while the panel is shown.
+    private var followTimer: Timer?
 
     init() {
         let panel = CompactPanel(
@@ -90,14 +93,17 @@ final class CompactPanelController: NSWindowController, NSWindowDelegate {
         panel.maxSize = NSSize(width: width, height: size.height + Self.headerHeight)
         panel.setFrame(frame, display: true)
         layout()
-        anchor = max(0, terminal.bottomPadding - 2)
+        updateAnchor()
         scrollToBottom()
+        startFollowing()
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(terminal)
     }
 
     /// Takes the terminal out of the panel and hides it.
     func close() -> TerminalView? {
+        followTimer?.invalidate()
+        followTimer = nil
         let t = terminal
         t?.removeFromSuperview()
         scroll.documentView = nil
@@ -115,7 +121,34 @@ final class CompactPanelController: NSWindowController, NSWindowDelegate {
         scroll.frame = NSRect(x: 0, y: 0, width: b.width, height: b.height - Self.headerHeight)
     }
 
-    /// The terminal's last row at the panel's bottom.
+    /// Sets the anchor so that the last used row (the cursor's row or the last row with
+    /// text, the lower of the two) is at the panel's bottom.
+    private func updateAnchor() {
+        guard let terminal else { return }
+        let height = terminal.frame.height
+        let full = max(0, terminal.bottomPadding - 2)
+        guard let used = terminal.usedHeight() else { anchor = full; return }
+        // At most so high that the panel still shows only terminal (no space above it).
+        let top = max(0, height - scroll.contentView.bounds.height)
+        anchor = min(max(full, height - used - 2), top)
+    }
+
+    private func startFollowing() {
+        followTimer?.invalidate()
+        followTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.follow() }
+        }
+    }
+
+    /// Keeps the last used row in view when new text comes, unless the user scrolled away.
+    private func follow() {
+        let atBottom = abs(scroll.contentView.bounds.minY - anchor) < 1
+        let old = anchor
+        updateAnchor()
+        if atBottom, anchor != old { scrollToBottom() }
+    }
+
+    /// The terminal's last used row at the panel's bottom.
     private func scrollToBottom() {
         let clip = scroll.contentView
         clip.scroll(to: NSPoint(x: 0, y: anchor))   // the document is not flipped: y 0 is the bottom
@@ -128,6 +161,7 @@ final class CompactPanelController: NSWindowController, NSWindowDelegate {
         // Keep the bottom rows in view when the panel gets taller or smaller.
         let atBottom = abs(scroll.contentView.bounds.minY - anchor) < 1
         layout()
+        updateAnchor()
         if atBottom { scrollToBottom() }
         if let h = window?.frame.height { UserDefaults.standard.set(h, forKey: "CompactPanelHeight") }
     }
