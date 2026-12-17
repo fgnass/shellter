@@ -895,6 +895,40 @@ struct ReadLaterMark: View {
     }
 }
 
+/// Three dots that light up one after the other, from left to right. It replaces the system
+/// spinner, which draws blurred when scaled and pale when the window is not key.
+struct WorkingDots: View {
+    @Environment(\.colorScheme) private var colorScheme
+    private static let period = 1.2      // seconds for one pass
+    private static let delay = 0.18      // seconds between two dots
+
+    var body: some View {
+        // The sidebar blends Color.primary with its background, so a dot at full opacity
+        // is still dim. The glow uses a fixed color on top, which the blending keeps bright.
+        let glow: Color = colorScheme == .dark ? .white : .black
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            HStack(spacing: 1.25) {
+                ForEach(0..<3, id: \.self) { i in
+                    Circle()
+                        .fill(Color.primary.opacity(0.5))
+                        .overlay(Circle().fill(glow).opacity(Self.glow(t - Double(i) * Self.delay)))
+                        .frame(width: 3.5, height: 3.5)
+                }
+            }
+        }
+    }
+
+    /// 0 between the flashes; a smooth rise to 1 and back in the first part of the period.
+    private static func glow(_ t: Double) -> Double {
+        let p = (t / period).truncatingRemainder(dividingBy: 1)
+        let pulse = 0.45   // part of the period in which the dot glows
+        guard p >= 0, p < pulse else { return 0 }
+        let s = sin(.pi * p / pulse)
+        return s * s
+    }
+}
+
 struct StatusBadge: View {
     let state: ActivityState
     /// What the program reports (OSC 7501): the tooltip, instead of the generic text.
@@ -905,9 +939,7 @@ struct StatusBadge: View {
         case .idle:
             EmptyView()
         case .working:
-            ProgressView()
-                .controlSize(.small)
-                .scaleEffect(0.7)
+            WorkingDots()
                 .frame(width: 14, height: 14)
                 .help("Working")
         case .needsInput:
