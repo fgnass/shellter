@@ -83,6 +83,7 @@ targets:
       - path: Sources/Shellter/Model/AgentText.swift
       - path: Sources/Shellter/Model/PinnedText.swift
       - path: Sources/Shellter/Model/Reorder.swift
+      - path: Sources/Shellter/Model/CloseFocus.swift
       - path: Sources/Shellter/Model/ProjectOrder.swift
       - path: Sources/Shellter/Model/RecentProjects.swift
       - path: Sources/Shellter/Model/GitCheckout.swift

@@ -404,10 +404,10 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
         // Select another tab first, so the tabs to close are not shown one by one.
-        let ordered = orderedSessions
-        if let sel = selected, match(sel), let i = ordered.firstIndex(where: { $0.id == sel.id }) {
-            let other = ordered[i...].first { !match($0) } ?? ordered[..<i].last { !match($0) }
-            if let other { selectedID = other.id }
+        if let sel = selected, match(sel),
+           let other = CloseFocus.next(after: sel.id, closing: Set(tabs.map(\.id)),
+                                       groups: groups.map { $0.sessions.map(\.id) }) {
+            selectedID = other
         }
         for s in tabs { close(s, force: true) }
     }
@@ -421,8 +421,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
-        guard let idx = orderedSessions.firstIndex(where: { $0.id == s.id }) else { return }
-        let ordered = orderedSessions
+        guard sessions.contains(where: { $0.id == s.id }) else { return }
+        let focus = CloseFocus.next(after: s.id, closing: [s.id], groups: groups.map { $0.sessions.map(\.id) })
         s.destroyView()
         // Closing a tab ends its shell. (Quitting Shellter only detaches.)
         if let name = s.zmxSession { Zmx.kill(name) }
@@ -432,10 +432,7 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
         if let icon = s.dirIcon { recentIcons[s.groupRoot] = icon }
         appWindows[s.id] = nil
         updateDockBadge()
-        if selectedID == s.id {
-            let remaining = ordered.filter { $0.id != s.id }
-            selectedID = remaining.isEmpty ? nil : remaining[min(idx, remaining.count - 1)].id
-        }
+        if selectedID == s.id { selectedID = focus }
         scheduleSave()
         if sessions.isEmpty { onEmpty?() }
     }
