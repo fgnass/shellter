@@ -33,7 +33,7 @@ final class TerminalView: NSView {
     /// `command` replaces the login shell; `env` adds variables for it.
     /// `frame` should be the final size: the program in the terminal starts with it.
     init(frame: NSRect = NSRect(x: 0, y: 0, width: 800, height: 600),
-         workingDirectory: String?, initialInput: String? = nil,
+         workingDirectory: String?,
          command: String? = nil, env: [String: String] = [:]) {
         super.init(frame: frame)
         guard let app = GhosttyApp.shared.app else { return }
@@ -63,18 +63,15 @@ final class TerminalView: NSView {
             }
         }
         surface = (wd ?? "").withCString { wdPtr in
-            (initialInput ?? "").withCString { inPtr in
-                (command ?? "").withCString { cmdPtr in
-                    envVars.withUnsafeMutableBufferPointer { envPtr in
-                        if wd != nil { cfg.working_directory = wdPtr }
-                        if initialInput != nil { cfg.initial_input = inPtr }
-                        if command != nil { cfg.command = cmdPtr }
-                        if !envPtr.isEmpty {
-                            cfg.env_vars = envPtr.baseAddress
-                            cfg.env_var_count = envPtr.count
-                        }
-                        return ghostty_surface_new(app, &cfg)
+            (command ?? "").withCString { cmdPtr in
+                envVars.withUnsafeMutableBufferPointer { envPtr in
+                    if wd != nil { cfg.working_directory = wdPtr }
+                    if command != nil { cfg.command = cmdPtr }
+                    if !envPtr.isEmpty {
+                        cfg.env_vars = envPtr.baseAddress
+                        cfg.env_var_count = envPtr.count
                     }
+                    return ghostty_surface_new(app, &cfg)
                 }
             }
         }
@@ -90,9 +87,41 @@ final class TerminalView: NSView {
         text.withCString { ghostty_surface_paste_text(surface, $0, UInt(len)) }
     }
 
+    /// Writes `text` to the program in the terminal as if the user typed it.
+    /// Unlike a paste, a newline in `text` runs the command.
+    func typeText(_ text: String) {
+        guard !text.isEmpty else { return }
+        performBinding("text:" + ShellReady.escapeForTextAction(text))
+    }
+
+    private var typeTimer: Timer?
+
+    /// Types `text` when the shell waits for input, see `ShellReady`.
+    /// `ttys` gives the terminal devices that must be ready (nil: not known yet).
+    ///
+    /// Text written before the shell reads its line goes through the terminal driver,
+    /// which echoes it at once, before the prompt. The line editor of the shell then shows
+    /// the same text a second time after the prompt. So wait until the line editor runs.
+    func typeWhenShellReady(_ text: String, ttys: @escaping () -> [String]?) {
+        typeTimer?.invalidate()
+        let deadline = Date().addingTimeInterval(15)
+        let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] t in
+            guard let self, self.surface != nil else { t.invalidate(); return }
+            let ready = ttys().map { !$0.isEmpty && $0.allSatisfy(ShellReady.readsLine) } ?? false
+            guard ready || Date() > deadline else { return }
+            t.invalidate()
+            self.typeTimer = nil
+            self.typeText(text)
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        typeTimer = timer
+    }
+
     required init?(coder: NSCoder) { fatalError("not supported") }
 
     func destroy() {
+        typeTimer?.invalidate()
+        typeTimer = nil
         guard let surface else { return }
         self.surface = nil
         ghostty_surface_free(surface)

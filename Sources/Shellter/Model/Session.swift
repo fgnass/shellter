@@ -89,15 +89,30 @@ final class Session: ObservableObject, Identifiable {
     /// The zmx session that keeps this tab's shell alive (see Zmx).
     var zmxSession: String? { Zmx.isAvailable ? Zmx.sessionName(for: id) : nil }
 
+    /// The terminal devices that must read a line before Shellter types into the tab: the
+    /// terminal of the view, and with zmx also the terminal of the shell in the zmx session.
+    private func shellTTYs(of v: TerminalView) -> () -> [String]? {
+        guard let name = zmxSession else { return { [weak v] in v?.ttyName.map { [$0] } } }
+        var inner: String?
+        return { [weak v] in
+            guard let outer = v?.ttyName else { return nil }
+            if inner == nil { inner = Zmx.list()[name].flatMap(ShellReady.ttyPath) }
+            return inner.map { [outer, $0] }
+        }
+    }
+
     /// Creates the terminal when the tab is first shown, in its final size (`frame`).
     func ensureView(frame: NSRect) -> TerminalView {
         if let view { return view }
         let v: TerminalView
         if let name = zmxSession, let command = Zmx.attachCommand(session: name) {
-            v = TerminalView(frame: frame, workingDirectory: cwd, initialInput: initialInput,
-                             command: command, env: Zmx.environment)
+            v = TerminalView(frame: frame, workingDirectory: cwd, command: command, env: Zmx.environment)
         } else {
-            v = TerminalView(frame: frame, workingDirectory: cwd, initialInput: initialInput)
+            v = TerminalView(frame: frame, workingDirectory: cwd)
+        }
+        if let input = initialInput {
+            initialInput = nil
+            v.typeWhenShellReady(input, ttys: shellTTYs(of: v))
         }
         v.cleansCopiedText = { [weak self] in self?.agent != nil }
         view = v
