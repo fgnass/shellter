@@ -863,6 +863,8 @@ final class SessionStore: ObservableObject, TerminalEventHandler {
     private func apply(_ snap: ProcessInspector.Snapshot, fallbackCwd: String?, to s: Session) {
         let names = snap.pids.compactMap { snap.names[$0] }.filter { !$0.isEmpty }
         if names != s.processNames { s.processNames = names }
+        let hog = s.cpuLoad.update(times: snap.cpuTimes, names: snap.names, at: snap.time)
+        if hog != s.cpuHog { s.cpuHog = hog }
         let apps = LinkedWindows.apps(from: snap.apps)
         if apps != (appWindows[s.id] ?? []) { appWindows[s.id] = apps.isEmpty ? nil : apps }
         if snap.agent != s.agent {

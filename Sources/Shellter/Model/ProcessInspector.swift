@@ -16,6 +16,10 @@ enum ProcessInspector {
         /// App bundles that run below the terminal's processes but left the terminal
         /// (e.g. a browser that an MCP server started).
         var apps: [AppProcess] = []
+        /// CPU time (user and system) of each process, in nanoseconds.
+        var cpuTimes: [pid_t: UInt64] = [:]
+        /// When the snapshot was taken (system uptime, seconds).
+        var time: TimeInterval = 0
     }
 
     struct AppProcess: Equatable {
@@ -58,6 +62,7 @@ enum ProcessInspector {
             }
             snap.pids.append(pid)
             snap.names[pid] = name(of: pid)
+            if let t = cpuTime(of: pid) { snap.cpuTimes[pid] = t }
             if let agent = Agent.detect(path: Self.path(of: pid), args: arguments(of: pid)),
                snap.agent == nil || snap.agent == agent {
                 snap.agent = agent
@@ -69,6 +74,7 @@ enum ProcessInspector {
             }
         }
         snap.ports = ports.sorted()
+        snap.time = ProcessInfo.processInfo.systemUptime
         snap.apps = apps(below: snap.pids, children: children)
         return snap
     }
@@ -112,6 +118,22 @@ enum ProcessInspector {
         guard n > 0 else { return [] }
         return Array(pids.prefix(Int(n))).filter { $0 > 0 }
     }
+
+    /// The CPU time that a process used so far (user and system), in nanoseconds.
+    static func cpuTime(of pid: pid_t) -> UInt64? {
+        var info = proc_taskinfo()
+        let size = Int32(MemoryLayout<proc_taskinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &info, size) == size else { return nil }
+        // The kernel counts in Mach time units, which are not nanoseconds on Apple silicon.
+        let ticks = info.pti_total_user + info.pti_total_system
+        return ticks * UInt64(timebase.numer) / UInt64(timebase.denom)
+    }
+
+    private static let timebase: mach_timebase_info_data_t = {
+        var tb = mach_timebase_info_data_t()
+        mach_timebase_info(&tb)
+        return tb
+    }()
 
     static func name(of pid: pid_t) -> String {
         var buf = [CChar](repeating: 0, count: 256)

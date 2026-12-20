@@ -53,6 +53,9 @@ final class Session: ObservableObject, Identifiable {
     @Published var serverPort: UInt16?
     @Published var dirIcon: NSImage?
     @Published var processNames: [String] = []
+    /// Set while the tab's processes use much CPU for some time.
+    @Published var cpuHog: CPUHog?
+    var cpuLoad = CPULoad()
     /// The coding agent that runs in this tab, if any.
     @Published var agent: Agent? {
         didSet { if let agent { lastAgent = agent } }

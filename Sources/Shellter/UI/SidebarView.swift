@@ -622,6 +622,9 @@ private struct GroupHeader: View {
             GitBadge(trees: collapsed ? group.sections.map(\.id) : group.sections.prefix(1).map(\.id))
             Spacer(minLength: 0)
             if collapsed {
+                if let hog = group.sessions.compactMap(\.cpuHog).max(by: { $0.percent < $1.percent }) {
+                    CPUHogMark(hog: hog)
+                }
                 if group.sessions.contains(where: \.readLater) { ReadLaterMark() }
                 StatusBadge(state: group.sessions.map(\.activity).max { $0.urgency < $1.urgency } ?? .idle)
             }
@@ -794,6 +797,7 @@ private struct TabRow: View {
                 }
             }
             Spacer(minLength: 4)
+            if let hog = session.cpuHog { CPUHogMark(hog: hog) }
             if session.readLater { ReadLaterMark() }
             StatusBadge(state: session.activity, message: session.programStatus.summary?.message)
         }
@@ -893,6 +897,21 @@ struct ReadLaterMark: View {
             .foregroundStyle(Color.accentColor)
             .frame(width: 14, height: 14)
             .help("Read later. Return in the tab or ⌘D removes the mark.")
+    }
+}
+
+/// A tab whose processes use much CPU for some time. Red, as it costs battery and speed
+/// until the user stops the process.
+struct CPUHogMark: View {
+    let hog: CPUHog
+
+    var body: some View {
+        Image(systemName: "flame.fill")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(.red)
+            .frame(width: 14, height: 14)
+            .help(hog.name.isEmpty ? "The tab uses \(hog.percent) % CPU."
+                  : "The tab uses \(hog.percent) % CPU, mostly \(hog.name).")
     }
 }
 
