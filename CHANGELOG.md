@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.8.0](https://github.com/fgnass/shellter/compare/v0.7.0...v0.8.0) (2026-12-20)
+
+
+### Features
+
+* a recently closed project opens again with its agents: a running agent resumes its session, an agent that had ended starts a new one, and a project without agents gets the agent you used last; ⌥-click opens only shells ([a62ca3b](https://github.com/fgnass/shellter/commit/a62ca3b1edcfdd1cab4ab7dcc1dddbb289a28216))
+* a tab whose processes use more than 80 % CPU for 30 seconds shows a red flame; its tooltip names the process ([402ccf7](https://github.com/fgnass/shellter/commit/402ccf7b9db43c9c93a81710bcc3b8e9f92fe6c9))
+* a working tab shows three dots that light up from left to right instead of the system spinner, which drew blurred and pale when the window was not focused ([ebc406e](https://github.com/fgnass/shellter/commit/ebc406e930649c3e18bcdbec155b5640918b53ce))
+* agents can show HTML as an image in their answer: Shellter's MCP server (Shellter --mcp) gives them the render_inline tool, Shellter draws the page with the terminal's font and colors, and the patched Ghostty shows the image between the lines; Settings → Agents → Inline Images registers the server with Claude Code, Codex, OpenCode, Pi and Antigravity ([670ca09](https://github.com/fgnass/shellter/commit/670ca091feca72ffa8fc6a4bacc69858ed873311))
+* only one Shellter runs: a second start hands its -ShellterCwd and -ShellterRun arguments and the files it opens to the running Shellter and quits, so open -n -a Shellter --args -ShellterRun "cd dir && cmd" opens a tab there; an opened script starts in its own folder, without reading its cd line ([bb5e712](https://github.com/fgnass/shellter/commit/bb5e712542ff87dfa77d57694c94222d6e6d8ca8))
+* Open a folder or a script with Shellter (Finder or open -a Shellter) and it opens a new tab: a folder opens a tab there, and a .command or .sh script runs in a tab that starts in the folder of its first cd line, as long as the script is executable and not downloaded from the internet ([e13a563](https://github.com/fgnass/shellter/commit/e13a563dac059b5d83196e38d23b30957a05e789))
+* Open in &lt;Editor&gt; in the context menu of a file link in the terminal opens the file in the editor from the settings, and VS Code, Cursor, Windsurf, VSCodium and Zed go to the line and column at the end of the link ([49677b8](https://github.com/fgnass/shellter/commit/49677b8dde76d1e6c0e6df70213c664215e09a36))
+* Pin to Top in the terminal's context menu keeps the selected text, with its colors, in an overlay at the top of the terminal, so you can scroll down to the input and still see what the agent asked; the overlay scrolls when the text is long, and Unpin or its close button removes it ([b1e6c12](https://github.com/fgnass/shellter/commit/b1e6c121de7265ec029832556e0bce228d637cef))
+* Settings → Window → Project order sorts the projects in the sidebar: Manual (drag them, as before), Alphabetical, or Today first, which puts the projects you worked on today (since 4:00) at the top and the others below, each part by name, with no move while the pointer is over the sidebar; the part Other collapses as a whole ([91d6e45](https://github.com/fgnass/shellter/commit/91d6e4552534c2a94046f2a65341672ef8e83b42))
+* without Full Disk Access, a shield in the sidebar explains why macOS keeps asking to access data from other apps and opens System Settings; Settings → Privacy shows the access ([c50c4bf](https://github.com/fgnass/shellter/commit/c50c4bff9e3e89b8eca679b8395ac09829ce96af))
+
+
+### Bug Fixes
+
+* a cd line that ends with || exit 1 or another operator sets the folder of the tab of an opened script ([9aeceb8](https://github.com/fgnass/shellter/commit/9aeceb8dbc07268b2e8bd41fdae5e1252fe23c52))
+* a development build does not check for updates automatically, so its version does not offer a release that it cannot install ([9ee455d](https://github.com/fgnass/shellter/commit/9ee455de5d4bcaa60fc7c216a668a2390b4ca039))
+* a folder named icon or icons no longer counts as a brand folder, so a project does not show a UI icon or a favicon of another site as its icon ([f83fc0f](https://github.com/fgnass/shellter/commit/f83fc0f7aa84296810e6e8ce81d64e8da1af958d))
+* a path that does not exist gets no Quick Look, Open, Reveal in Finder or Copy Path in the context menu, because these items did nothing ([e7e20f1](https://github.com/fgnass/shellter/commit/e7e20f1f32ea7736f4ec5b5ea7a37bdef90c1d28))
+* a replaced project icon file shows the new image, and a solid app icon with a margin around it gets no tone background ([bcf8564](https://github.com/fgnass/shellter/commit/bcf8564fe907f02bc43440f48e194606f1368ea0))
+* a tab opened with -ShellterRun, or an agent that Shellter starts again, shows its command only once: Shellter types the command when the shell waits for a line, not before the prompt, where the terminal echoed it a second time ([79504c0](https://github.com/fgnass/shellter/commit/79504c05024adc6e74b78093675f1a103b185234))
+* a terminal starts its shell in the real size, so a program in a tab no longer draws narrow after a restart ([807424a](https://github.com/fgnass/shellter/commit/807424ae484dac670dcae4639e34af154d1b6f2e))
+* a thin solid mark in a project icon gets its tone background again, because only a solid shape that is about square and large counts as an app icon ([2f0910a](https://github.com/fgnass/shellter/commit/2f0910a0c90c72230ec280fb828dcda87f6dacd7))
+* a tool inside an app bundle, such as the git in Xcode's toolchain, no longer counts as that app for linked windows, and a helper app counts as the app it belongs to ([f56c950](https://github.com/fgnass/shellter/commit/f56c950e602ae9e10f9c2ff155429b3b3e3b4ed3))
+* in Compact Mode the panel shows the last used row of a tab at its bottom, so a fresh tab whose text does not reach the bottom of the terminal yet no longer shows only empty rows; the panel follows new text unless you scrolled away ([35c157c](https://github.com/fgnass/shellter/commit/35c157c025c61798333d8b8b90506f3d9b95788d))
+* scripts/restart.sh finds the running instance through Launch Services, because pgrep misses an instance started with long arguments ([d3eee4d](https://github.com/fgnass/shellter/commit/d3eee4d4d0e7c1b6298c13f2e70b611e45c95875))
+* scripts/test.sh and the release build remove their copy of Shellter from Launch Services, so that Finder and open -a Shellter always pick the Debug build ([0e8d2b0](https://github.com/fgnass/shellter/commit/0e8d2b05576abd740e64b9894c763bb905fd49d2))
+* Shellter asks for permission to badge its icon too, so macOS shows the Dock badge with the number of tabs that want you ([8de8a39](https://github.com/fgnass/shellter/commit/8de8a391b2c3ea1d215fef017390e11e03f510ff))
+* the working dots are 3 pt with 2 pt spacing, so they sit on whole pixels and draw sharp ([8acd590](https://github.com/fgnass/shellter/commit/8acd590288105f9cabce2471184fe3527b74996c))
+* the working dots glow with Core Animation, so Shellter no longer uses a full CPU core while a tab works ([44caf3b](https://github.com/fgnass/shellter/commit/44caf3bbef8e3c55264b65bdd1534e64a4158f97))
+* when you close a tab, the focus stays in its project and goes to the tab above; when the project closes, the focus goes to the last tab of the project above ([599cc1a](https://github.com/fgnass/shellter/commit/599cc1a2c941a9814885c3463486f6eee0f2e217))
+
 ## [0.7.0](https://github.com/fgnass/shellter/compare/v0.6.0...v0.7.0) (2026-12-10)
 
 
