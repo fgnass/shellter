@@ -898,35 +898,109 @@ struct ReadLaterMark: View {
 
 /// Three dots that light up one after the other, from left to right. It replaces the system
 /// spinner, which draws blurred when scaled and pale when the window is not key.
+/// The dots are static SwiftUI shapes; Core Animation runs the glow in the render server.
+/// A SwiftUI animation (e.g. TimelineView) updates the view graph in every frame, and the
+/// sidebar then measures its whole layout again: that took a full CPU core.
 struct WorkingDots: View {
     @Environment(\.colorScheme) private var colorScheme
-    private static let period = 1.2      // seconds for one pass
-    private static let delay = 0.18      // seconds between two dots
 
     var body: some View {
         // The sidebar blends Color.primary with its background, so a dot at full opacity
         // is still dim. The glow uses a fixed color on top, which the blending keeps bright.
-        let glow: Color = colorScheme == .dark ? .white : .black
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 2) {
-                ForEach(0..<3, id: \.self) { i in
-                    Circle()
-                        .fill(Color.primary.opacity(0.5))
-                        .overlay(Circle().fill(glow).opacity(Self.glow(t - Double(i) * Self.delay)))
-                        .frame(width: 3, height: 3)
-                }
+        HStack(spacing: WorkingDotsGlow.spacing) {
+            ForEach(0..<3, id: \.self) { _ in
+                Circle()
+                    .fill(Color.primary.opacity(0.5))
+                    .frame(width: WorkingDotsGlow.size, height: WorkingDotsGlow.size)
             }
         }
+        .overlay(WorkingDotsGlow(dark: colorScheme == .dark))
+    }
+}
+
+/// The glow of the working dots: three layers whose opacity Core Animation animates.
+private struct WorkingDotsGlow: NSViewRepresentable {
+    static let size: CGFloat = 3
+    static let spacing: CGFloat = 2
+    static let period = 1.2      // seconds for one pass
+    static let delay = 0.18      // seconds between two dots
+    let dark: Bool
+
+    func makeNSView(context: Context) -> GlowView { GlowView() }
+
+    func updateNSView(_ view: GlowView, context: Context) {
+        view.color = (dark ? NSColor.white : NSColor.black).cgColor
     }
 
-    /// 0 between the flashes; a smooth rise to 1 and back in the first part of the period.
-    private static func glow(_ t: Double) -> Double {
-        let p = (t / period).truncatingRemainder(dividingBy: 1)
-        let pulse = 0.45   // part of the period in which the dot glows
-        guard p >= 0, p < pulse else { return 0 }
-        let s = sin(.pi * p / pulse)
-        return s * s
+    final class GlowView: NSView {
+        private var dots: [CALayer] = []
+        var color: CGColor = NSColor.white.cgColor {
+            didSet { dots.forEach { $0.backgroundColor = color } }
+        }
+
+        init() {
+            super.init(frame: .zero)
+            wantsLayer = true
+            for _ in 0..<3 {
+                let dot = CALayer()
+                dot.cornerRadius = WorkingDotsGlow.size / 2
+                dot.opacity = 0
+                layer?.addSublayer(dot)
+                dots.append(dot)
+            }
+        }
+
+        required init?(coder: NSCoder) { fatalError() }
+
+        override var isFlipped: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func layout() {
+            super.layout()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            let size = WorkingDotsGlow.size
+            for (i, dot) in dots.enumerated() {
+                dot.frame = CGRect(x: CGFloat(i) * (size + WorkingDotsGlow.spacing),
+                                   y: (bounds.height - size) / 2, width: size, height: size)
+            }
+            CATransaction.commit()
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window != nil { startAnimation() }
+        }
+
+        /// All working dots in the window flash in step: the phase comes from the media clock.
+        private func startAnimation() {
+            let period = WorkingDotsGlow.period
+            let pulse = 0.45   // part of the period in which the dot glows
+            let steps = 24
+            var values: [Double] = []
+            var times: [NSNumber] = []
+            for k in 0...steps {
+                let p = pulse * Double(k) / Double(steps)
+                let s = sin(.pi * p / pulse)
+                values.append(s * s)
+                times.append(NSNumber(value: p))
+            }
+            values.append(0)
+            times.append(1)
+            let now = CACurrentMediaTime()
+            for (i, dot) in dots.enumerated() {
+                let anim = CAKeyframeAnimation(keyPath: "opacity")
+                anim.values = values
+                anim.keyTimes = times
+                anim.duration = period
+                anim.repeatCount = .infinity
+                anim.isRemovedOnCompletion = false
+                let start = now - now.truncatingRemainder(dividingBy: period) + Double(i) * WorkingDotsGlow.delay
+                anim.beginTime = dot.convertTime(start, from: nil)
+                anim.fillMode = .backwards
+                dot.add(anim, forKey: "glow")
+            }
+        }
     }
 }
 
